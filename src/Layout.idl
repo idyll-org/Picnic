@@ -1,0 +1,519 @@
+-- How wide each column is drawn: the crate's `src/utils/arrangement/`.
+--
+-- Copyright Arne Beer and the comfy-table contributors, and the Idyll port's
+-- authors. Licensed under MIT: see LICENSE and COPYRIGHT.
+
+use Std.Collections.Vector as V
+use Std.Collections.Vector (Vector)
+use Std.Bool (not)
+use Std.Tuple (fst, snd)
+use Picnic.Style.*
+use Picnic.Cells.*
+use Picnic.Tables.*
+use Picnic.Split (splitLine, measureTextWidth)
+
+-- What drawing needs to know of a column.
+@pub(pkg)
+record DisplayInfo = {
+  infoPadding : (Int, Int),
+  infoDelimiter : Maybe Char,
+  contentWidth : Int,
+  infoAlignment : Maybe CellAlignment,
+  hidden : Bool
+  }
+
+instance PartialEq DisplayInfo where
+  (==) a b =
+    DisplayInfo.infoPadding a == DisplayInfo.infoPadding b
+      and DisplayInfo.infoDelimiter a == DisplayInfo.infoDelimiter b
+      and DisplayInfo.contentWidth a == DisplayInfo.contentWidth b
+      and alignmentEq (DisplayInfo.infoAlignment a) (DisplayInfo.infoAlignment b)
+      and DisplayInfo.hidden a == DisplayInfo.hidden b
+
+-- The column at `contentWidth` wide, and at least 1.
+@pub(pkg)
+displayInfo : Column -> Int -> DisplayInfo
+displayInfo c contentWidth =
+  DisplayInfo {
+    infoPadding = Column.padding c,
+    infoDelimiter = Column.columnDelimiter c,
+    contentWidth = if contentWidth == 0 then 1 else contentWidth,
+    infoAlignment = Column.cellAlignment c,
+    hidden = isHidden c
+    }
+
+-- Readers for `Format`.
+@pub(pkg)
+infoPaddingOf : DisplayInfo -> (Int, Int)
+infoPaddingOf i = DisplayInfo.infoPadding i
+
+@pub(pkg)
+infoDelimiterOf : DisplayInfo -> Maybe Char
+infoDelimiterOf i = DisplayInfo.infoDelimiter i
+
+@pub(pkg)
+infoContentWidth : DisplayInfo -> Int
+infoContentWidth i = DisplayInfo.contentWidth i
+
+@pub(pkg)
+infoAlignmentOf : DisplayInfo -> Maybe CellAlignment
+infoAlignmentOf i = DisplayInfo.infoAlignment i
+
+@pub(pkg)
+infoHidden : DisplayInfo -> Bool
+infoHidden i = DisplayInfo.hidden i
+
+-- The column's width with padding.
+@pub(pkg)
+infoWidth : DisplayInfo -> Int
+infoWidth i =
+  DisplayInfo.contentWidth i + fst (DisplayInfo.infoPadding i) + snd (DisplayInfo.infoPadding i)
+
+sat : Int -> Int -> Int
+sat a b = if a > b then a - b else 0
+
+minInt : Int -> Int -> Int
+minInt a b = if a < b then a else b
+
+-- --- helpers ------------------------------------------------------------------------------
+
+absoluteWidthWithPadding : Column -> Int -> Int
+absoluteWidthWithPadding c w =
+  let
+    content = sat (sat w (fst (Column.padding c))) (snd (Column.padding c))
+  in if content == 0 then 1 else content
+
+countVisibleColumns : Vector Column -> Int
+countVisibleColumns columns = V.len (V.filter (\(c : Column) -> not (isHidden c)) columns)
+
+-- The columns drawn as borders and dividers.
+@pub(pkg)
+countBorderColumns : Table -> Int -> Int
+countBorderColumns t visible =
+  let
+    left = if hasLeftBorder (Table.style t) then 1 else 0
+  in let
+    right = if hasRightBorder (Table.style t) then 1 else 0
+  in let
+    dividers = if hasVerticalLines (Table.style t) then sat visible 1 else 0
+  in left + right + dividers
+
+-- The delimiter for `c` in column `col`: the cell's, the column's, the
+-- table's, or a space.
+delimiterOf : Table -> Column -> Cell -> Char
+delimiterOf t col c =
+  case Cell.delimiter c of
+    Just d -> d
+    Nothing ->
+      case Column.columnDelimiter col of
+        Just d -> d
+        Nothing ->
+          case Table.tableDelimiter t of
+            Just d -> d
+            Nothing -> ' '
+
+-- --- constraints --------------------------------------------------------------------------
+
+absoluteValue : Table -> Width -> Int -> Maybe Int
+absoluteValue t w visible =
+  case w of
+    Width.Fixed n -> Just n
+    Width.Percentage p ->
+      case Table.tableWidth t of
+        Nothing -> Nothing
+        Just tw ->
+          let
+            percent = minInt p 100
+          in let
+            usable = sat tw (countBorderColumns t visible)
+          in Just (minInt (usable * percent / 100) 65535)
+
+lowerOf : Table -> Maybe ColumnConstraint -> Int -> Maybe Int
+lowerOf t constraint visible =
+  case constraint of
+    Just (ColumnConstraint.LowerBoundary w) -> absoluteValue t w visible
+    Just (ColumnConstraint.Boundaries w _) -> absoluteValue t w visible
+    _ -> Nothing
+
+upperOf : Table -> Maybe ColumnConstraint -> Int -> Maybe Int
+upperOf t constraint visible =
+  case constraint of
+    Just (ColumnConstraint.UpperBoundary w) -> absoluteValue t w visible
+    Just (ColumnConstraint.Boundaries _ w) -> absoluteValue t w visible
+    _ -> Nothing
+
+-- `infos` with what `col`'s constraint already decides.
+evaluate : Table -> Int -> Vector (Maybe DisplayInfo) -> Column -> Int -> Vector (Maybe DisplayInfo)
+evaluate t visible infos col maxContentWidth =
+  let
+    decided =
+      case Column.constraint col of
+        Just ColumnConstraint.ContentWidth ->
+          V.set infos (Column.index col) (Just (displayInfo col maxContentWidth))
+        Just (ColumnConstraint.Absolute w) ->
+          (case absoluteValue t w visible of
+            Just n ->
+              V.set infos (Column.index col) (Just (displayInfo col (absoluteWidthWithPadding col n)))
+            Nothing -> infos)
+        Just ColumnConstraint.Hidden ->
+          V.set infos (Column.index col) (Just (displayInfo col maxContentWidth))
+        _ -> infos
+  in case lowerOf t (Column.constraint col) visible of
+    Just minWidth ->
+      if maxContentWidth + paddingWidth col <= minWidth
+        then V.set
+          decided
+          (Column.index col)
+          (Just (displayInfo col (absoluteWidthWithPadding col minWidth)))
+        else decided
+    Nothing -> decided
+
+isDecided : Vector (Maybe DisplayInfo) -> Column -> Bool
+isDecided infos col =
+  case V.getOr Nothing infos (Column.index col) of
+    Just _ -> True
+    Nothing -> False
+
+-- --- without a width ----------------------------------------------------------------------
+
+arrangeDisabled
+   : Table
+  -> Vector (Maybe DisplayInfo)
+  -> Int
+  -> Vector Int
+  -> Vector (Maybe DisplayInfo)
+arrangeDisabled t infos visible maxWidths =
+  V.foldl
+    (\acc (col : Column) ->
+      if isDecided acc col
+        then acc
+        else let
+          w = V.getOr 0 maxWidths (Column.index col)
+        in let
+          capped =
+            case upperOf t (Column.constraint col) visible of
+              Just maxWidth -> if maxWidth < w then absoluteWidthWithPadding col maxWidth else w
+              Nothing -> w
+        in V.set acc (Column.index col) (Just (displayInfo col capped)))
+    infos
+    (Table.columns t)
+
+-- --- within a width -----------------------------------------------------------------------
+
+record Arrangement = {
+  infos : Vector (Maybe DisplayInfo),
+  remainingWidth : Int,
+  remainingColumns : Int
+  }
+
+averageSpace : Arrangement -> Int
+averageSpace s =
+  if Arrangement.remainingColumns s == 0
+    then 0
+    else Arrangement.remainingWidth s / Arrangement.remainingColumns s
+
+-- `s` with `col` fixed at `w`, and whether any column is left.
+fixColumn : Arrangement -> Column -> Int -> (Arrangement, Bool)
+fixColumn s col w =
+  let
+    s2 =
+      Arrangement {
+        infos = V.set (Arrangement.infos s) (Column.index col) (Just (displayInfo col w)),
+        remainingWidth = sat (Arrangement.remainingWidth s) w,
+        remainingColumns = Arrangement.remainingColumns s - 1
+        }
+  in (s2, Arrangement.remainingColumns s2 > 0)
+
+isShown : Maybe DisplayInfo -> Bool
+isShown (Just i) = not (DisplayInfo.hidden i)
+isShown Nothing = False
+
+-- How many of `infos` are decided and shown.
+countShown : Vector (Maybe DisplayInfo) -> Int
+countShown infos = V.len (V.filter isShown infos)
+
+countUndecidedVisible : Int -> Vector (Maybe DisplayInfo) -> Int
+countUndecidedVisible visible infos = visible - countShown infos
+
+startState : Table -> Vector (Maybe DisplayInfo) -> Int -> Int -> Arrangement
+startState t infos visible tableWidth =
+  let
+    afterBorders = sat tableWidth (countBorderColumns t visible)
+  in let
+    afterPadding =
+      V.foldl
+        (\w (col : Column) -> if isDecided infos col then w else sat w (paddingWidth col))
+        afterBorders
+        (Table.columns t)
+  in let
+    afterFixed =
+      V.foldl
+        (\w (m : Maybe DisplayInfo) ->
+          case m of
+            Just i -> if DisplayInfo.hidden i then w else sat w (infoWidth i)
+            Nothing -> w)
+        afterPadding
+        infos
+  in Arrangement {
+    infos = infos,
+    remainingWidth = afterFixed,
+    remainingColumns = countUndecidedVisible visible infos
+    }
+
+-- One pass of `step` over the undecided columns, from the `k`th, in order.
+-- `step` gives the new state, whether the pass should stop, and whether it
+-- fixed a column. The result is the state and whether any column was fixed.
+@terminating
+passFrom
+   : Table
+  -> (Arrangement
+  -> Column
+  -> (Arrangement, Bool, Bool))
+  -> Int
+  -> Arrangement
+  -> Bool
+  -> (Arrangement, Bool)
+passFrom t step k s found =
+  case V.get (Table.columns t) k of
+    Nothing -> (s, found)
+    Just col ->
+      if isDecided (Arrangement.infos s) col
+        then passFrom t step (k + 1) s found
+        else case step s col of
+          (s2, stop, fixed) ->
+            if stop then (s2, found) else passFrom t step (k + 1) s2 (found or fixed)
+
+passOver
+   : Table
+  -> (Arrangement
+  -> Column
+  -> (Arrangement, Bool, Bool))
+  -> Arrangement
+  -> (Arrangement, Bool)
+passOver t step s0 = passFrom t step 0 s0 False
+
+-- Passes of `step` until one fixes nothing.
+@terminating
+repeatPasses
+   : Table
+  -> (Arrangement
+  -> Column
+  -> (Arrangement, Bool, Bool))
+  -> Arrangement
+  -> Arrangement
+repeatPasses t step s =
+  case passOver t step s of (s2, again) -> if again then repeatPasses t step s2 else s2
+
+lowerStep : Table -> Int -> Arrangement -> Column -> (Arrangement, Bool, Bool)
+lowerStep t visible s col =
+  case lowerOf t (Column.constraint col) visible of
+    Nothing -> (s, False, False)
+    Just minWidth ->
+      if averageSpace s >= minWidth
+        then (s, False, False)
+        else case fixColumn s col (absoluteWidthWithPadding col minWidth) of
+          (s2, more) -> (s2, not more, True)
+
+-- Fixes columns whose lower boundary is above the average space.
+enforceLowerBoundaries : Table -> Int -> Arrangement -> Arrangement
+enforceLowerBoundaries t visible s0 = repeatPasses t (lowerStep t visible) s0
+
+averageStep : Table -> Int -> Vector Int -> Arrangement -> Column -> (Arrangement, Bool, Bool)
+averageStep t visible maxWidths s col =
+  let
+    maxColumnWidth = V.getOr 0 maxWidths (Column.index col)
+  in let
+    byUpper =
+      case upperOf t (Column.constraint col) visible of
+        Just maxWidth ->
+          let
+            averageWithPadding = averageSpace s + paddingWidth col
+          in if maxWidth <= averageWithPadding and maxColumnWidth + paddingWidth col >= maxWidth
+            then Just (fixColumn s col (absoluteWidthWithPadding col maxWidth))
+            else Nothing
+        Nothing -> Nothing
+  in case byUpper of
+    Just (s2, more) -> (s2, not more, more)
+    Nothing ->
+      if maxColumnWidth <= averageSpace s
+        then (case fixColumn s col maxColumnWidth of (s2, more) -> (s2, not more, more))
+        else (s, False, False)
+
+@terminating
+averageLoop : Table -> Int -> Vector Int -> Arrangement -> Arrangement
+averageLoop t visible maxWidths s =
+  if Arrangement.remainingColumns s == 0 or averageSpace s == 0
+    then s
+    else case passOver t (averageStep t visible maxWidths) s of
+      (s2, again) -> if again then averageLoop t visible maxWidths s2 else s2
+
+-- Fixes columns that fit into the average space, or whose upper boundary
+-- does.
+fitIntoAverage : Table -> Int -> Vector Int -> Arrangement -> Arrangement
+fitIntoAverage t visible maxWidths s0 = averageLoop t visible maxWidths s0
+
+maxInt : Int -> Int -> Int
+maxInt a b = if a > b then a else b
+
+-- The widest line of column `col` once split to `average` columns.
+longestLineAfterSplit : Int -> Column -> Table -> Int
+longestLineAfterSplit average col t =
+  let
+    info = displayInfo col (minInt average 65535)
+  in V.foldl
+    (\longest (m : Maybe Cell) ->
+      case m of
+        Nothing -> longest
+        Just c ->
+          let
+            d = delimiterOf t col c
+          in V.foldl
+            (\l line ->
+              let
+                w = measureTextWidth line
+              in if w > average
+                then V.foldl
+                  (\l2 part -> maxInt (measureTextWidth part) l2)
+                  l
+                  (splitLine line (DisplayInfo.contentWidth info) d)
+                else if w > l then w else l)
+            longest
+            (Cell.content c))
+    0
+    (columnCellsWithHeader (Column.index col) t)
+
+optimizeStep : Table -> Arrangement -> Column -> (Arrangement, Bool, Bool)
+optimizeStep t s col =
+  let
+    average = averageSpace s
+  in let
+    longest = longestLineAfterSplit average col t
+  in if sat average longest >= 3
+    then case fixColumn s col (minInt longest 65535) of (s2, more) -> (s2, not more, more)
+    else (s, False, False)
+
+-- Fixes columns that, split to the average space, leave some of it free.
+optimizeAfterSplit : Table -> Arrangement -> Arrangement
+optimizeAfterSplit t s0 = repeatPasses t (optimizeStep t) s0
+
+-- `width` split into `count` parts as evenly as can be, the larger first.
+evenWidths : Int -> Int -> Vector Int
+evenWidths width count =
+  let
+    average = width / count
+  in let
+    excess = width - average * count
+  in V.map (\(k : Int) -> if k < excess then average + 1 else average) (V.range 0 count)
+
+-- Spreads the remaining width over the visible columns.
+useFullWidth : Arrangement -> Arrangement
+useFullWidth s =
+  let
+    visible = countShown (Arrangement.infos s)
+  in if visible == 0
+    then s
+    else let
+      widths = evenWidths (Arrangement.remainingWidth s) visible
+    in let
+      step =
+        \(acc : (Vector (Maybe DisplayInfo), Int)) (m : Maybe DisplayInfo) ->
+          case acc of
+            (out, k) ->
+              case m of
+                Just i ->
+                  if DisplayInfo.hidden i
+                    then (V.pushBack out m, k)
+                    else (
+                      V.pushBack
+                        out
+                        (Just { i | contentWidth = DisplayInfo.contentWidth i + V.getOr 0 widths k }),
+                      k + 1
+                      )
+                Nothing -> (V.pushBack out m, k)
+    in { s | infos = fst (V.foldl step (V.empty, 0) (Arrangement.infos s)) }
+
+-- Gives the undecided columns equal shares of what is left.
+distributeRemaining : Table -> Arrangement -> Arrangement
+distributeRemaining t s =
+  let
+    widths = evenWidths (Arrangement.remainingWidth s) (Arrangement.remainingColumns s)
+  in let
+    step =
+      \(acc : (Vector (Maybe DisplayInfo), Int)) (col : Column) ->
+        case acc of
+          (infos, k) ->
+            if isDecided infos col
+              then acc
+              else (
+                V.set infos (Column.index col) (Just (displayInfo col (V.getOr 0 widths k))),
+                k + 1
+                )
+  in { s | infos = fst (V.foldl step (Arrangement.infos s, 0) (Table.columns t)) }
+
+arrangeDynamic
+   : Table
+  -> Vector (Maybe DisplayInfo)
+  -> Int
+  -> Int
+  -> Vector Int
+  -> Vector (Maybe DisplayInfo)
+arrangeDynamic t infos visible tableWidth maxWidths =
+  let
+    s0 = startState t infos visible tableWidth
+  in let
+    s1 = if Arrangement.remainingColumns s0 > 0 then enforceLowerBoundaries t visible s0 else s0
+  in let
+    s2 = fitIntoAverage t visible maxWidths s1
+  in let
+    s3 = if Arrangement.remainingColumns s2 > 0 then optimizeAfterSplit t s2 else s2
+  in if Arrangement.remainingColumns s3 == 0
+    then Arrangement.infos
+      (case Table.arrangement t of
+        ContentArrangement.DynamicFullWidth ->
+          if Arrangement.remainingWidth s3 > 0 then useFullWidth s3 else s3
+        _ -> s3)
+    else let
+      s4 =
+        if Arrangement.remainingWidth s3 < Arrangement.remainingColumns s3
+          then { s3 | remainingWidth = Arrangement.remainingColumns s3 }
+          else s3
+    in Arrangement.infos (distributeRemaining t s4)
+
+isUnconstrained : Column -> Bool
+isUnconstrained col =
+  case Column.constraint col of
+    Nothing -> True
+    Just _ -> False
+
+-- How each column is drawn, in order.
+@pub(pkg)
+arrangeContent : Table -> Vector DisplayInfo
+arrangeContent t =
+  let
+    maxWidths = columnMaxContentWidths t
+  in let
+    visible = countVisibleColumns (Table.columns t)
+  in let
+    constrained =
+      V.foldl
+        (\infos (col : Column) ->
+          if isUnconstrained col
+            then infos
+            else evaluate t visible infos col (V.getOr 0 maxWidths (Column.index col)))
+        (V.replicate (V.len (Table.columns t)) Nothing)
+        (Table.columns t)
+  in let
+    infos =
+      case Table.tableWidth t of
+        Nothing -> arrangeDisabled t constrained visible maxWidths
+        Just tableWidth ->
+          case Table.arrangement t of
+            ContentArrangement.Disabled -> arrangeDisabled t constrained visible maxWidths
+            _ -> arrangeDynamic t constrained visible tableWidth maxWidths
+  in V.foldl
+    (\out (m : Maybe DisplayInfo) ->
+      case m of
+        Just i -> V.pushBack out i
+        Nothing -> out)
+    V.empty
+    infos

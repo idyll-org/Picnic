@@ -1,0 +1,275 @@
+-- Filling cells with their lines, aligned and styled, and drawing the lines
+-- around them: the crate's `src/utils/formatting/content_format.rs` and
+-- `borders.rs`, and `src/utils/mod.rs`.
+--
+-- Copyright Arne Beer and the comfy-table contributors, and the Idyll port's
+-- authors. Licensed under MIT: see LICENSE and COPYRIGHT.
+
+use Std.Collections.Vector as V
+use Std.Collections.Vector (Vector)
+use Std.String as S
+use Std.Bool (not)
+use Std.Tuple (fst, snd)
+use UnicodeWidth (width)
+use UnicodeSegmentation (graphemeIndices)
+use Picnic.Style.*
+use Picnic.Cells.*
+use Picnic.Tables.*
+use Picnic.Split (splitLine)
+use Picnic.Layout (DisplayInfo, infoWidth, infoPaddingOf, infoDelimiterOf, infoContentWidth, infoAlignmentOf, infoHidden)
+
+sat : Int -> Int -> Int
+sat a b = if a > b then a - b else 0
+
+spaces : Int -> String
+spaces n = S.repeat " " n
+
+charText : Char -> String
+charText c = charsToString #[c; ]
+
+orSpace : Maybe Char -> Char
+orSpace (Just c) = c
+orSpace Nothing = ' '
+
+joinV : String -> Vector String -> String
+joinV sep v = S.join sep (V.toList v)
+
+isSet : Maybe Color -> Bool
+isSet (Just _) = True
+isSet Nothing = False
+
+-- --- styling ------------------------------------------------------------------------------
+
+-- `line` in the cell's colours and attributes, as crossterm writes them.
+styleLine : String -> Cell -> String
+styleLine line c =
+  if not (isSet (Cell.fg c)) and not (isSet (Cell.bg c)) and V.isEmpty (Cell.attributes c)
+    then line
+    else let
+      bg =
+        case Cell.bg c of
+          Just color -> setBackground color
+          Nothing -> ""
+    in let
+      fg =
+        case Cell.fg c of
+          Just color -> setForeground color
+          Nothing -> ""
+    in let
+      attrs =
+        joinV
+          ""
+          (V.map
+            (\(a : Attribute) -> "\x1B[${attributeSgr a}m")
+            (V.filter (\(a : Attribute) ->
+              V.any (\(b : Attribute) -> attributeEq b a) (Cell.attributes c)) allAttributes))
+    in let
+      after =
+        if not (V.isEmpty (Cell.attributes c))
+          then "\x1B[0m"
+          else let
+            resetBg = if isSet (Cell.bg c) then setBackground Color.Reset else ""
+          in resetBg ++ (if isSet (Cell.fg c) then setForeground Color.Reset else "")
+    in bg ++ fg ++ attrs ++ line ++ after
+
+-- --- content ------------------------------------------------------------------------------
+
+delimiterOf : Cell -> DisplayInfo -> Table -> Char
+delimiterOf c info t =
+  case Cell.delimiter c of
+    Just d -> d
+    Nothing ->
+      case infoDelimiterOf info of
+        Just d -> d
+        Nothing ->
+          case Table.tableDelimiter t of
+            Just d -> d
+            Nothing -> ' '
+
+-- `line` padded and aligned within its column, and styled.
+alignLine : Table -> DisplayInfo -> Cell -> String -> String
+alignLine t info c line =
+  let
+    remaining = sat (infoContentWidth info) (width line)
+  in let
+    styled = if shouldStyle t and Table.textOnly t then styleLine line c else line
+  in let
+    alignment =
+      case Cell.alignment c of
+        Just a -> a
+        Nothing ->
+          case infoAlignmentOf info of
+            Just a -> a
+            Nothing -> CellAlignment.AlignLeft
+  in let
+    pads =
+      case alignment of
+        CellAlignment.AlignLeft -> (0, remaining)
+        CellAlignment.AlignRight -> (remaining, 0)
+        CellAlignment.AlignCenter -> ((remaining + 1) / 2, remaining / 2)
+  in let
+    padding = infoPaddingOf info
+  in let
+    padded = spaces (fst padding + fst pads) ++ styled ++ spaces (snd pads + snd padding)
+  in if shouldStyle t and not (Table.textOnly t) then styleLine padded c else padded
+
+@terminating
+truncateGo : String -> Int -> Vector (Int, String) -> Int -> Int -> String
+truncateGo line maxWidth gs k used =
+  case V.get gs k of
+    Nothing -> line
+    Just (i, g) ->
+      let
+        w = width g
+      in if used + w > maxWidth
+        then stringSlice line 0 i
+        else truncateGo line maxWidth gs (k + 1) (used + w)
+
+-- `line` cut to fit `maxWidth` columns with `indicator` after it.
+truncateLine : String -> Int -> String -> String
+truncateLine line maxWidth indicator =
+  let
+    shown = if width indicator > maxWidth then "" else indicator
+  in truncateGo line maxWidth (graphemeIndices True line) 0 (width shown) ++ shown
+
+-- A cell's lines, split, cut to the row's height and aligned.
+cellLines : Table -> Row -> DisplayInfo -> Cell -> Vector String
+cellLines t r info c =
+  let
+    d = delimiterOf c info t
+  in let
+    cw = infoContentWidth info
+  in let
+    split =
+      V.concatMap
+        (\(line : String) -> if width line > cw then splitLine line cw d else V.singleton line)
+        (Cell.content c)
+  in let
+    capped =
+      case Row.maxHeight r of
+        Just h ->
+          if V.len split > h
+            then let
+              kept = V.take split h
+            in V.set kept (h - 1) (truncateLine (V.getOr "" kept (h - 1)) cw (Table.truncationIndicator t))
+            else split
+        Nothing -> split
+  in V.map (alignLine t info c) capped
+
+maxLen : Int -> (Vector String, DisplayInfo) -> Int
+maxLen m col = if V.len (fst col) > m then V.len (fst col) else m
+
+-- The row as lines, each a vector of the visible columns' parts.
+@pub(pkg)
+formatRow : Row -> Vector DisplayInfo -> Table -> Vector (Vector String)
+formatRow r infos t =
+  let
+    step =
+      \(acc : (Vector (Vector String, DisplayInfo), Int)) (info : DisplayInfo) ->
+        case acc of
+          (cells, k) ->
+            if infoHidden info
+              then (cells, k + 1)
+              else case V.get (Row.cells r) k of
+                Just c -> (V.pushBack cells (cellLines t r info c, info), k + 1)
+                Nothing -> (V.pushBack cells (V.singleton (spaces (infoWidth info)), info), k + 1)
+  in let
+    columns = fst (V.foldl step (V.empty, 0) infos)
+  in let
+    height = V.foldl maxLen 0 columns
+  in V.map
+    (\(line : Int) ->
+      V.map
+        (\(col : (Vector String, DisplayInfo)) ->
+          case col of (ls, info) -> V.getOr (spaces (infoWidth info)) ls line)
+        columns)
+    (V.range 0 height)
+
+@pub(pkg)
+formatContent : Table -> Vector DisplayInfo -> Vector (Vector (Vector String))
+formatContent t infos =
+  let
+    rows = V.map (\(r : Row) -> formatRow r infos t) (Table.rows t)
+  in case Table.header t of
+    Just h -> V.pushFront rows (formatRow h infos t)
+    Nothing -> rows
+
+-- --- borders ------------------------------------------------------------------------------
+
+visibleWidths : Vector DisplayInfo -> Vector Int
+visibleWidths infos = V.map infoWidth (V.filter (\(i : DisplayInfo) -> not (infoHidden i)) infos)
+
+-- A horizontal line: its ends if the table has them, and a fill for each
+-- visible column with junctions between, if `junctions`.
+horizontal : Table -> Vector DisplayInfo -> LineStyle -> Bool -> String
+horizontal t infos l junctions =
+  let
+    fill = charText (orSpace (LineStyle.fill l))
+  in let
+    junction = if junctions then charText (orSpace (LineStyle.junction l)) else ""
+  in let
+    middle = joinV junction (V.map (\(n : Int) -> S.repeat fill n) (visibleWidths infos))
+  in let
+    left = if hasLeftBorder (Table.style t) then charText (orSpace (LineStyle.left l)) else ""
+  in let
+    right = if hasRightBorder (Table.style t) then charText (orSpace (LineStyle.right l)) else ""
+  in left ++ middle ++ right
+
+contentLine : Table -> ContentLineStyle -> Vector String -> String
+contentLine t style parts =
+  let
+    left =
+      if hasLeftBorder (Table.style t) then charText (orSpace (ContentLineStyle.left style)) else ""
+  in let
+    divider =
+      if hasVerticalLines (Table.style t)
+        then charText (orSpace (ContentLineStyle.junction style))
+        else ""
+  in let
+    right =
+      if hasRightBorder (Table.style t)
+        then charText (orSpace (ContentLineStyle.right style))
+        else ""
+  in left ++ joinV divider parts ++ right
+
+hasHeaderRow : Table -> Bool
+hasHeaderRow t =
+  case Table.header t of
+    Just _ -> True
+    Nothing -> False
+
+@pub(pkg)
+drawBorders : Table -> Vector (Vector (Vector String)) -> Vector DisplayInfo -> Vector String
+drawBorders t rows infos =
+  let
+    hasHeader = hasHeaderRow t
+  in let
+    s = Table.style t
+  in let
+    rowCount = V.len rows
+  in let
+    drawRow =
+      \(out : Vector String) (k : Int) ->
+        let
+          isHeader = k == 0 and hasHeader
+        in let
+          style = if isHeader then TableStyle.headerLines s else TableStyle.contentLines s
+        in let
+          lines = V.append out (V.map (contentLine t style) (V.getOr V.empty rows k))
+        in if isHeader
+          then if hasHeaderSeparator s
+            then V.pushBack lines (horizontal t infos (TableStyle.headerSeparator s) (hasVerticalLines s))
+            else lines
+          else if k + 1 < rowCount and hasRowSeparator s
+            then V.pushBack lines (horizontal t infos (TableStyle.rowSeparator s) (hasVerticalLines s))
+            else lines
+  in let
+    top =
+      if hasTopBorder s
+        then V.singleton (horizontal t infos (TableStyle.topBorder s) True)
+        else V.empty
+  in let
+    body = V.foldl drawRow top (V.range 0 rowCount)
+  in if hasBottomBorder s
+    then V.pushBack body (horizontal t infos (TableStyle.bottomBorder s) True)
+    else body

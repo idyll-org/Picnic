@@ -1,0 +1,7 @@
+[package]
+name = "Picnic"
+version = "0.2.2"
+
+[dependencies]
+UnicodeWidth = { git = "https://github.com/idyll-org/UnicodeWidth", branch = "main" }
+UnicodeSegmentation = { git = "https://github.com/idyll-org/UnicodeSegmentation", branch = "main" }

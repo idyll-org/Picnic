@@ -1,0 +1,126 @@
+-- Splitting a line that is too wide for its column: the crate's
+-- `src/utils/formatting/content_split/`, without `custom_styling`.
+--
+-- Copyright Arne Beer and the comfy-table contributors, and the Idyll port's
+-- authors. Licensed under MIT: see LICENSE and COPYRIGHT.
+
+use Std.Collections.Vector as V
+use Std.Collections.Vector (Vector)
+use Std.String as S
+use Std.Bool (not)
+use UnicodeWidth (width)
+use UnicodeSegmentation (graphemeIndices)
+
+-- The columns `s` takes.
+@pub
+measureTextWidth : String -> Int
+measureTextWidth s = width s
+
+sat : Int -> Int -> Int
+sat a b = if a > b then a - b else 0
+
+-- Whether the bytes of `s` from `i` on are all printable ASCII.
+@terminating
+plainFrom : String -> Int -> Bool
+plainFrom s i =
+  if i >= stringByteLength s
+    then True
+    else let
+      b = Std.Maybe.withDefault 0 (S.byteAt s i)
+    in b >= 32 and b < 127 and plainFrom s (i + 1)
+
+-- Where the graphemes from the `k`th, after `used` columns, go past `allowed`.
+@terminating
+cutAt : Vector (Int, String) -> Int -> Int -> Int -> Int -> Int
+cutAt gs allowed n k used =
+  case V.get gs k of
+    Just (i, g) ->
+      let w = width g in if used + w > allowed then i else cutAt gs allowed n (k + 1) (used + w)
+    Nothing -> n
+
+-- `word` cut after at most `allowed` columns, by whole graphemes.
+@pub(pkg)
+splitLongWord : Int -> String -> (String, String)
+splitLongWord allowed word =
+  let
+    n = stringByteLength word
+  in let
+    at =
+      if plainFrom word 0
+        then (if n < allowed then n else allowed)
+        else cutAt (graphemeIndices True word) allowed n 0 0
+  in (stringSlice word 0 at, stringSlice word at n)
+
+-- Lines with fewer free columns than this are finished.
+minFreeChars : Int
+minFreeChars = 2
+
+-- Finishes the current line if there is no room left on it.
+full : Int -> Vector String -> String -> Int -> (Vector String, String, Int)
+full contentWidth lines current len =
+  if len > sat contentWidth minFreeChars
+    then (V.pushBack lines current, "", 0)
+    else (lines, current, len)
+
+@terminating
+splitGo : Int -> String -> Int -> List String -> Vector String -> String -> Int -> Vector String
+splitGo contentWidth d delimiterWidth stack lines current len =
+  case stack of
+    Nil -> if current == "" then lines else V.pushBack lines current
+    next :: rest ->
+      let
+        nextLen = width next
+      in let
+        fresh = current == ""
+      in let
+        added = if fresh then nextLen + len else nextLen + len + 1
+      in let
+        remaining = if fresh then contentWidth - len else sat (contentWidth - len) 1
+      in if added <= contentWidth
+        then let
+          joined = if fresh then next else current ++ d ++ next
+        in let
+          joinedLen = if fresh then len + nextLen else len + delimiterWidth + nextLen
+        in case full contentWidth lines joined joinedLen of
+          (l2, c2, n2) -> splitGo contentWidth d delimiterWidth rest l2 c2 n2
+        else if not fresh and remaining <= minFreeChars
+          then splitGo contentWidth d delimiterWidth stack (V.pushBack lines current) "" 0
+          else if nextLen > contentWidth
+            then let
+              start = if fresh then current else current ++ d
+            in case splitLongWord remaining next of
+              (head, tail) ->
+                if fresh and head == ""
+                  then let
+                    cs = stringToChars tail
+                  in let
+                    first = charsToString (arraySlice cs 0 1)
+                  in let
+                    others = charsToString (arraySlice cs 1 (arrayLen cs))
+                  in splitGo
+                    contentWidth
+                    d
+                    delimiterWidth
+                    (others :: rest)
+                    (V.pushBack lines (start ++ first))
+                    ""
+                    0
+                  else splitGo
+                    contentWidth
+                    d
+                    delimiterWidth
+                    (tail :: rest)
+                    (V.pushBack lines (start ++ head))
+                    ""
+                    0
+            else case full contentWidth (V.pushBack lines current) next nextLen of
+              (l2, c2, n2) -> splitGo contentWidth d delimiterWidth rest l2 c2 n2
+
+-- `line`, split at `delimiter` into lines of at most `contentWidth` columns
+-- where it can be, and mid-word where it cannot.
+@pub(pkg)
+splitLine : String -> Int -> Char -> Vector String
+splitLine line contentWidth delimiter =
+  let
+    d = charsToString #[delimiter; ]
+  in splitGo contentWidth d (width d) (S.split d line) V.empty "" 0

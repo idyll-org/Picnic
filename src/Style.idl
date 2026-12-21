@@ -1,0 +1,581 @@
+-- How a table looks: alignment, column constraints, arrangement, colours and
+-- attributes, and the characters its lines are drawn with. The crate's
+-- `src/style/`, with the escape sequences of the crossterm version it uses.
+--
+-- Copyright Arne Beer and the comfy-table contributors, the crossterm
+-- contributors, and the Idyll port's authors. Licensed under MIT: see
+-- LICENSE, LICENSE-crossterm and COPYRIGHT.
+
+use Std.Collections.Vector as V
+use Std.Collections.Vector (Vector)
+
+-- Where a cell's text sits within its column.
+@derive(PartialEq)
+@pub
+data CellAlignment = AlignLeft | AlignRight | AlignCenter
+
+-- A width: a number of characters, or a share of the table's width, with
+-- borders taken out.
+@derive(PartialEq)
+@pub
+data Width = Fixed Int | Percentage Int
+
+-- How wide a column may be.
+@derive(PartialEq)
+@pub
+data ColumnConstraint
+  -- Not shown at all.
+  = Hidden
+  -- As wide as its widest content, whatever the table's width.
+    | ContentWidth
+  -- Exactly this wide, padding included.
+    | Absolute Width
+  -- At least this wide, padding included.
+    | LowerBoundary Width
+  -- At most this wide, padding included.
+    | UpperBoundary Width
+  -- Between the two, padding included.
+    | Boundaries Width Width
+
+-- How content is fitted into the table's width.
+@derive(PartialEq)
+@pub
+data ContentArrangement
+  -- Every column as wide as its content, whatever the table's width.
+  = Disabled
+  -- Content is wrapped to keep the table within its width.
+    | Dynamic
+  -- As `Dynamic`, and the table is widened to fill its width.
+    | DynamicFullWidth
+
+-- A colour for a cell's text or background.
+@derive(PartialEq)
+@pub
+data Color
+  = Reset
+    | Black
+    | DarkGrey
+    | Red
+    | DarkRed
+    | Green
+    | DarkGreen
+    | Yellow
+    | DarkYellow
+    | Blue
+    | DarkBlue
+    | Magenta
+    | DarkMagenta
+    | Cyan
+    | DarkCyan
+    | White
+    | Grey
+    | Rgb Int Int Int
+    | AnsiValue Int
+
+-- A text attribute for a cell.
+@derive(PartialEq)
+@pub
+data Attribute
+  = Reset
+    | Bold
+    | Dim
+    | Italic
+    | Underlined
+    | DoubleUnderlined
+    | Undercurled
+    | Underdotted
+    | Underdashed
+    | SlowBlink
+    | RapidBlink
+    | Reverse
+    | Hidden
+    | CrossedOut
+    | Fraktur
+    | NoBold
+    | NormalIntensity
+    | NoItalic
+    | NoUnderline
+    | NoBlink
+    | NoReverse
+    | NoHidden
+    | NotCrossedOut
+    | Framed
+    | Encircled
+    | OverLined
+    | NotFramedOrEncircled
+    | NotOverLined
+
+-- Every attribute, in the order their sequences are written.
+@pub
+allAttributes : Vector Attribute
+allAttributes =
+  V.fromList #[
+    Attribute.Reset,
+    Attribute.Bold,
+    Attribute.Dim,
+    Attribute.Italic,
+    Attribute.Underlined,
+    Attribute.DoubleUnderlined,
+    Attribute.Undercurled,
+    Attribute.Underdotted,
+    Attribute.Underdashed,
+    Attribute.SlowBlink,
+    Attribute.RapidBlink,
+    Attribute.Reverse,
+    Attribute.Hidden,
+    Attribute.CrossedOut,
+    Attribute.Fraktur,
+    Attribute.NoBold,
+    Attribute.NormalIntensity,
+    Attribute.NoItalic,
+    Attribute.NoUnderline,
+    Attribute.NoBlink,
+    Attribute.NoReverse,
+    Attribute.NoHidden,
+    Attribute.NotCrossedOut,
+    Attribute.Framed,
+    Attribute.Encircled,
+    Attribute.OverLined,
+    Attribute.NotFramedOrEncircled,
+    Attribute.NotOverLined
+  ]
+
+-- The SGR parameter that turns the attribute on.
+@pub
+attributeSgr : Attribute -> String
+attributeSgr Attribute.Reset = "0"
+attributeSgr Attribute.Bold = "1"
+attributeSgr Attribute.Dim = "2"
+attributeSgr Attribute.Italic = "3"
+attributeSgr Attribute.Underlined = "4"
+attributeSgr Attribute.DoubleUnderlined = "4:2"
+attributeSgr Attribute.Undercurled = "4:3"
+attributeSgr Attribute.Underdotted = "4:4"
+attributeSgr Attribute.Underdashed = "4:5"
+attributeSgr Attribute.SlowBlink = "5"
+attributeSgr Attribute.RapidBlink = "6"
+attributeSgr Attribute.Reverse = "7"
+attributeSgr Attribute.Hidden = "8"
+attributeSgr Attribute.CrossedOut = "9"
+attributeSgr Attribute.Fraktur = "20"
+attributeSgr Attribute.NoBold = "21"
+attributeSgr Attribute.NormalIntensity = "22"
+attributeSgr Attribute.NoItalic = "23"
+attributeSgr Attribute.NoUnderline = "24"
+attributeSgr Attribute.NoBlink = "25"
+attributeSgr Attribute.NoReverse = "27"
+attributeSgr Attribute.NoHidden = "28"
+attributeSgr Attribute.NotCrossedOut = "29"
+attributeSgr Attribute.Framed = "51"
+attributeSgr Attribute.Encircled = "52"
+attributeSgr Attribute.OverLined = "53"
+attributeSgr Attribute.NotFramedOrEncircled = "54"
+attributeSgr Attribute.NotOverLined = "55"
+
+-- The colour's part of an SGR sequence, after `38;` or `48;`.
+colorCode : Color -> String
+colorCode Color.Black = "5;0"
+colorCode Color.DarkGrey = "5;8"
+colorCode Color.Red = "5;9"
+colorCode Color.DarkRed = "5;1"
+colorCode Color.Green = "5;10"
+colorCode Color.DarkGreen = "5;2"
+colorCode Color.Yellow = "5;11"
+colorCode Color.DarkYellow = "5;3"
+colorCode Color.Blue = "5;12"
+colorCode Color.DarkBlue = "5;4"
+colorCode Color.Magenta = "5;13"
+colorCode Color.DarkMagenta = "5;5"
+colorCode Color.Cyan = "5;14"
+colorCode Color.DarkCyan = "5;6"
+colorCode Color.White = "5;15"
+colorCode Color.Grey = "5;7"
+colorCode (Color.Rgb r g b) = "2;${r};${g};${b}"
+colorCode (Color.AnsiValue n) = "5;${n}"
+colorCode Color.Reset = ""
+
+-- The sequence that sets the text colour to `c`.
+@pub
+setForeground : Color -> String
+setForeground Color.Reset = "\x1B[39m"
+setForeground c = "\x1B[38;${colorCode c}m"
+
+-- The sequence that sets the background colour to `c`.
+@pub
+setBackground : Color -> String
+setBackground Color.Reset = "\x1B[49m"
+setBackground c = "\x1B[48;${colorCode c}m"
+
+-- --- lines --------------------------------------------------------------------------------
+
+-- The characters of a horizontal line: its left end, what fills it, where it
+-- meets a column divider, and its right end. `Nothing` draws a space, or
+-- nothing where the line's part is not drawn at all.
+@pub
+record LineStyle = {
+  left : Maybe Char,
+  fill : Maybe Char,
+  junction : Maybe Char,
+  right : Maybe Char
+  }
+
+-- The characters around content: the left border, the column divider and the
+-- right border.
+@pub
+record ContentLineStyle = {
+  left : Maybe Char,
+  junction : Maybe Char,
+  right : Maybe Char
+  }
+
+@pub
+lineStyle : Char -> Char -> Char -> Char -> LineStyle
+lineStyle l f j r = LineStyle { left = Just l, fill = Just f, junction = Just j, right = Just r }
+
+@pub
+noLine : LineStyle
+noLine = LineStyle { left = Nothing, fill = Nothing, junction = Nothing, right = Nothing }
+
+-- `noLine` with only its fill and junction.
+lineMiddle : Char -> Char -> LineStyle
+lineMiddle f j = LineStyle { left = Nothing, fill = Just f, junction = Just j, right = Nothing }
+
+-- `noLine` with only its ends.
+lineEnds : Char -> Char -> LineStyle
+lineEnds l r = LineStyle { left = Just l, fill = Nothing, junction = Nothing, right = Just r }
+
+@pub
+contentLineStyle : Char -> Char -> Char -> ContentLineStyle
+contentLineStyle l j r = ContentLineStyle { left = Just l, junction = Just j, right = Just r }
+
+@pub
+noContentLine : ContentLineStyle
+noContentLine = ContentLineStyle { left = Nothing, junction = Nothing, right = Nothing }
+
+-- `noContentLine` with only its junction.
+contentJunction : Char -> ContentLineStyle
+contentJunction j = ContentLineStyle { left = Nothing, junction = Just j, right = Nothing }
+
+-- `noContentLine` with only its ends.
+contentEnds : Char -> Char -> ContentLineStyle
+contentEnds l r = ContentLineStyle { left = Just l, junction = Nothing, right = Just r }
+
+-- A line with one part changed: these stand in for record updates, as the
+-- two line records share field names.
+@pub
+setLineLeft : Maybe Char -> LineStyle -> LineStyle
+setLineLeft v l =
+  LineStyle {
+    left = v,
+    fill = LineStyle.fill l,
+    junction = LineStyle.junction l,
+    right = LineStyle.right l
+    }
+
+@pub
+setLineFill : Maybe Char -> LineStyle -> LineStyle
+setLineFill v l =
+  LineStyle {
+    left = LineStyle.left l,
+    fill = v,
+    junction = LineStyle.junction l,
+    right = LineStyle.right l
+    }
+
+@pub
+setLineJunction : Maybe Char -> LineStyle -> LineStyle
+setLineJunction v l =
+  LineStyle {
+    left = LineStyle.left l,
+    fill = LineStyle.fill l,
+    junction = v,
+    right = LineStyle.right l
+    }
+
+@pub
+setLineRight : Maybe Char -> LineStyle -> LineStyle
+setLineRight v l =
+  LineStyle {
+    left = LineStyle.left l,
+    fill = LineStyle.fill l,
+    junction = LineStyle.junction l,
+    right = v
+    }
+
+@pub
+setContentLeft : Maybe Char -> ContentLineStyle -> ContentLineStyle
+setContentLeft v l =
+  ContentLineStyle {
+    left = v,
+    junction = ContentLineStyle.junction l,
+    right = ContentLineStyle.right l
+    }
+
+@pub
+setContentJunction : Maybe Char -> ContentLineStyle -> ContentLineStyle
+setContentJunction v l =
+  ContentLineStyle {
+    left = ContentLineStyle.left l,
+    junction = v,
+    right = ContentLineStyle.right l
+    }
+
+@pub
+setContentRight : Maybe Char -> ContentLineStyle -> ContentLineStyle
+setContentRight v l =
+  ContentLineStyle {
+    left = ContentLineStyle.left l,
+    junction = ContentLineStyle.junction l,
+    right = v
+    }
+
+isSome : Maybe Char -> Bool
+isSome (Just _) = True
+isSome Nothing = False
+
+isVisible : LineStyle -> Bool
+isVisible l =
+  isSome (LineStyle.left l)
+    or isSome (LineStyle.fill l)
+    or isSome (LineStyle.junction l)
+    or isSome (LineStyle.right l)
+
+-- Every line of a table.
+@pub
+record TableStyle = {
+  topBorder : LineStyle,
+  headerLines : ContentLineStyle,
+  headerSeparator : LineStyle,
+  contentLines : ContentLineStyle,
+  rowSeparator : LineStyle,
+  bottomBorder : LineStyle
+  }
+
+-- No lines at all: the crate's `NOTHING`.
+@pub
+tableStyle : TableStyle
+tableStyle =
+  TableStyle {
+    topBorder = noLine,
+    headerLines = noContentLine,
+    headerSeparator = noLine,
+    contentLines = noContentLine,
+    rowSeparator = noLine,
+    bottomBorder = noLine
+    }
+
+-- `s` with rounded outer corners.
+@pub
+withRoundedCorners : TableStyle -> TableStyle
+withRoundedCorners s =
+  {
+    s | topBorder = setLineRight (Just '╮') (setLineLeft (Just '╭') (TableStyle.topBorder s)),
+      bottomBorder = setLineRight (Just '╯') (setLineLeft (Just '╰') (TableStyle.bottomBorder s))
+    }
+
+-- `s` with solid lines between columns and rows.
+@pub
+withSolidInnerBorders : TableStyle -> TableStyle
+withSolidInnerBorders s =
+  {
+    s | headerLines = setContentJunction (Just '│') (TableStyle.headerLines s),
+      contentLines = setContentJunction (Just '│') (TableStyle.contentLines s),
+      rowSeparator = setLineFill (Just '─') (TableStyle.rowSeparator s)
+    }
+
+@pub(pkg)
+hasTopBorder : TableStyle -> Bool
+hasTopBorder s = isVisible (TableStyle.topBorder s)
+
+@pub(pkg)
+hasBottomBorder : TableStyle -> Bool
+hasBottomBorder s = isVisible (TableStyle.bottomBorder s)
+
+@pub(pkg)
+hasHeaderSeparator : TableStyle -> Bool
+hasHeaderSeparator s = isVisible (TableStyle.headerSeparator s)
+
+@pub(pkg)
+hasRowSeparator : TableStyle -> Bool
+hasRowSeparator s = isVisible (TableStyle.rowSeparator s)
+
+lineParts : TableStyle -> Vector LineStyle
+lineParts s =
+  V.fromList #[
+    TableStyle.topBorder s,
+    TableStyle.headerSeparator s,
+    TableStyle.rowSeparator s,
+    TableStyle.bottomBorder s
+  ]
+
+contentParts : TableStyle -> Vector ContentLineStyle
+contentParts s = V.fromList #[TableStyle.headerLines s, TableStyle.contentLines s]
+
+@pub(pkg)
+hasLeftBorder : TableStyle -> Bool
+hasLeftBorder s =
+  V.any (\(c : ContentLineStyle) -> isSome (ContentLineStyle.left c)) (contentParts s)
+    or V.any (\(l : LineStyle) -> isSome (LineStyle.left l)) (lineParts s)
+
+@pub(pkg)
+hasRightBorder : TableStyle -> Bool
+hasRightBorder s =
+  V.any (\(c : ContentLineStyle) -> isSome (ContentLineStyle.right c)) (contentParts s)
+    or V.any (\(l : LineStyle) -> isSome (LineStyle.right l)) (lineParts s)
+
+@pub(pkg)
+hasVerticalLines : TableStyle -> Bool
+hasVerticalLines s =
+  V.any (\(c : ContentLineStyle) -> isSome (ContentLineStyle.junction c)) (contentParts s)
+    or V.any (\(l : LineStyle) -> isSome (LineStyle.junction l)) (lineParts s)
+
+-- --- presets ------------------------------------------------------------------------------
+
+@pub
+asciiFull : TableStyle
+asciiFull =
+  TableStyle {
+    topBorder = lineStyle '+' '-' '+' '+',
+    headerLines = contentLineStyle '|' '|' '|',
+    headerSeparator = lineStyle '+' '=' '=' '+',
+    contentLines = contentLineStyle '|' '|' '|',
+    rowSeparator = lineStyle '|' '-' '+' '|',
+    bottomBorder = lineStyle '+' '-' '+' '+'
+    }
+
+@pub
+asciiFullCondensed : TableStyle
+asciiFullCondensed = { asciiFull | rowSeparator = noLine }
+
+@pub
+asciiNoBorders : TableStyle
+asciiNoBorders =
+  {
+    tableStyle | headerLines = contentJunction '|',
+      headerSeparator = lineMiddle '=' '=',
+      contentLines = contentJunction '|',
+      rowSeparator = lineMiddle '-' '+'
+    }
+
+@pub
+asciiBordersOnly : TableStyle
+asciiBordersOnly =
+  {
+    tableStyle | topBorder = lineStyle '+' '-' '-' '+',
+      headerLines = contentEnds '|' '|',
+      headerSeparator = lineStyle '+' '=' '=' '+',
+      contentLines = contentEnds '|' '|',
+      rowSeparator = lineEnds '|' '|',
+      bottomBorder = lineStyle '+' '-' '-' '+'
+    }
+
+@pub
+asciiBordersOnlyCondensed : TableStyle
+asciiBordersOnlyCondensed = { asciiBordersOnly | rowSeparator = noLine }
+
+@pub
+asciiHorizontalOnly : TableStyle
+asciiHorizontalOnly =
+  {
+    tableStyle | topBorder = lineMiddle '-' '-',
+      headerSeparator = lineMiddle '=' '=',
+      rowSeparator = lineMiddle '-' '-',
+      bottomBorder = lineMiddle '-' '-'
+    }
+
+@pub
+asciiMarkdown : TableStyle
+asciiMarkdown =
+  {
+    tableStyle | headerLines = contentLineStyle '|' '|' '|',
+      headerSeparator = lineStyle '|' '-' '|' '|',
+      contentLines = contentLineStyle '|' '|' '|'
+    }
+
+@pub
+utf8Full : TableStyle
+utf8Full =
+  TableStyle {
+    topBorder = lineStyle '┌' '─' '┬' '┐',
+    headerLines = contentLineStyle '│' '┆' '│',
+    headerSeparator = lineStyle '╞' '═' '╪' '╡',
+    contentLines = contentLineStyle '│' '┆' '│',
+    rowSeparator = lineStyle '├' '╌' '┼' '┤',
+    bottomBorder = lineStyle '└' '─' '┴' '┘'
+    }
+
+@pub
+utf8FullCondensed : TableStyle
+utf8FullCondensed = { utf8Full | rowSeparator = noLine }
+
+@pub
+utf8NoBorders : TableStyle
+utf8NoBorders =
+  {
+    tableStyle | headerLines = contentJunction '┆',
+      headerSeparator = lineMiddle '═' '╪',
+      contentLines = contentJunction '┆',
+      rowSeparator = lineMiddle '╌' '┼'
+    }
+
+@pub
+utf8BordersOnly : TableStyle
+utf8BordersOnly =
+  {
+    tableStyle | topBorder = lineStyle '┌' '─' '─' '┐',
+      headerLines = contentEnds '│' '│',
+      headerSeparator = lineStyle '╞' '═' '═' '╡',
+      contentLines = contentEnds '│' '│',
+      bottomBorder = lineStyle '└' '─' '─' '┘'
+    }
+
+@pub
+utf8HorizontalOnly : TableStyle
+utf8HorizontalOnly =
+  {
+    tableStyle | topBorder = lineMiddle '─' '─',
+      headerSeparator = lineMiddle '═' '═',
+      rowSeparator = lineMiddle '─' '─',
+      bottomBorder = lineMiddle '─' '─'
+    }
+
+-- No lines at all.
+@pub
+nothing : TableStyle
+nothing = tableStyle
+
+-- --- equality -----------------------------------------------------------------------------
+
+-- Equality, written out: a derived `PartialEq` is not found for these types.
+alignmentTag : CellAlignment -> Int
+alignmentTag CellAlignment.AlignLeft = 0
+alignmentTag CellAlignment.AlignRight = 1
+alignmentTag CellAlignment.AlignCenter = 2
+
+-- Distinct for distinct colours.
+colorKey : Color -> String
+colorKey Color.Reset = "reset"
+colorKey c = colorCode c
+@pub
+alignmentEq : Maybe CellAlignment -> Maybe CellAlignment -> Bool
+alignmentEq (Just a) (Just b) = alignmentTag a == alignmentTag b
+alignmentEq Nothing Nothing = True
+alignmentEq _ _ = False
+
+@pub
+colorEq : Maybe Color -> Maybe Color -> Bool
+colorEq (Just a) (Just b) = colorKey a == colorKey b
+colorEq Nothing Nothing = True
+colorEq _ _ = False
+
+@pub
+attributeEq : Attribute -> Attribute -> Bool
+attributeEq a b = attributeSgr a == attributeSgr b
+
+@pub
+attributesEq : Vector Attribute -> Vector Attribute -> Bool
+attributesEq a b = V.equalBy attributeEq a b
+
+@pub
+constraintEq : Maybe ColumnConstraint -> Maybe ColumnConstraint -> Bool
+constraintEq a b = a == b

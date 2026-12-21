@@ -1,0 +1,185 @@
+-- Cells, rows and columns: the crate's `src/cell.rs`, `src/row.rs` and
+-- `src/column.rs`.
+--
+-- Copyright Arne Beer and the comfy-table contributors, and the Idyll port's
+-- authors. Licensed under MIT: see LICENSE and COPYRIGHT.
+
+use Std.Collections.Vector as V
+use Std.Collections.Vector (Vector)
+use Std.String as S
+use Std.Tuple (fst, snd)
+use UnicodeWidth (width)
+use Picnic.Style.*
+
+-- One cell: its lines of text, and how they are split, aligned and styled.
+@pub
+record Cell = {
+  content : Vector String,
+  delimiter : Maybe Char,
+  alignment : Maybe CellAlignment,
+  fg : Maybe Color,
+  bg : Maybe Color,
+  attributes : Vector Attribute
+  }
+
+instance PartialEq Cell where
+  (==) a b =
+    Cell.content a == Cell.content b
+      and Cell.delimiter a == Cell.delimiter b
+      and alignmentEq (Cell.alignment a) (Cell.alignment b)
+      and colorEq (Cell.fg a) (Cell.fg b)
+      and colorEq (Cell.bg a) (Cell.bg b)
+      and attributesEq (Cell.attributes a) (Cell.attributes b)
+
+-- A cell holding `text`, one line per line of it.
+@pub
+cell : String -> Cell
+cell text =
+  Cell {
+    content = V.fromList (S.split "\n" text),
+    delimiter = Nothing,
+    alignment = Nothing,
+    fg = Nothing,
+    bg = Nothing,
+    attributes = V.empty
+    }
+
+-- The cell's text.
+@pub
+cellContent : Cell -> String
+cellContent c = S.join "\n" (V.toList (Cell.content c))
+
+-- Where long lines of the cell may be split, in place of a space.
+@pub
+setCellDelimiter : Char -> Cell -> Cell
+setCellDelimiter d c = { c | delimiter = Just d }
+
+@pub
+setAlignment : CellAlignment -> Cell -> Cell
+setAlignment a c = { c | alignment = Just a }
+
+-- The text colour, shown when the table is styled.
+@pub
+setFg : Color -> Cell -> Cell
+setFg color c = { c | fg = Just color }
+
+-- The background colour, shown when the table is styled.
+@pub
+setBg : Color -> Cell -> Cell
+setBg color c = { c | bg = Just color }
+
+@pub
+addAttribute : Attribute -> Cell -> Cell
+addAttribute a c = { c | attributes = V.pushBack (Cell.attributes c) a }
+
+@pub
+addAttributes : Vector Attribute -> Cell -> Cell
+addAttributes attrs c = { c | attributes = V.append (Cell.attributes c) attrs }
+
+-- A row: its cells, and how many lines it may take.
+@pub
+record Row = {
+  rowIndex : Maybe Int,
+  cells : Vector Cell,
+  maxHeight : Maybe Int
+  }
+
+instance PartialEq Row where
+  (==) a b =
+    Row.rowIndex a == Row.rowIndex b
+      and Row.cells a == Row.cells b
+      and Row.maxHeight a == Row.maxHeight b
+
+-- A row of `cells`.
+@pub
+row : Vector Cell -> Row
+row cells = Row { rowIndex = Nothing, cells = cells, maxHeight = Nothing }
+
+-- A row with a cell for each of `texts`.
+@pub
+rowOf : Vector String -> Row
+rowOf texts = row (V.map cell texts)
+
+@pub
+addCell : Cell -> Row -> Row
+addCell c r = { r | cells = V.pushBack (Row.cells r) c }
+
+-- At most `lines` lines (and at least one) for the row: longer cells are cut
+-- short and end with the table's truncation indicator.
+@pub
+setMaxHeight : Int -> Row -> Row
+setMaxHeight lines r = { r | maxHeight = Just (if lines < 1 then 1 else lines) }
+
+@pub(pkg)
+setRowIndex : Int -> Row -> Row
+setRowIndex k r = { r | rowIndex = Just k }
+
+@pub
+cellCount : Row -> Int
+cellCount r = V.len (Row.cells r)
+
+-- The width of the widest line of `c`.
+cellMaxWidth : Cell -> Int
+cellMaxWidth c =
+  V.foldl (\m line -> let w = width line in if w > m then w else m) 0 (Cell.content c)
+
+-- The width of the widest line of each cell.
+@pub(pkg)
+maxContentWidths : Row -> Vector Int
+maxContentWidths r = V.map cellMaxWidth (Row.cells r)
+
+-- A column: its padding, delimiter, alignment and width constraint.
+@pub
+record Column = {
+  index : Int,
+  padding : (Int, Int),
+  columnDelimiter : Maybe Char,
+  cellAlignment : Maybe CellAlignment,
+  constraint : Maybe ColumnConstraint
+  }
+
+-- The column at `index`, with a space of padding on each side.
+@pub
+column : Int -> Column
+column index =
+  Column {
+    index = index,
+    padding = (1, 1),
+    columnDelimiter = Nothing,
+    cellAlignment = Nothing,
+    constraint = Nothing
+    }
+
+-- Spaces to the left and right of the column's content.
+@pub
+setPadding : (Int, Int) -> Column -> Column
+setPadding p c = { c | padding = p }
+
+@pub
+paddingWidth : Column -> Int
+paddingWidth c = fst (Column.padding c) + snd (Column.padding c)
+
+-- Where long lines in the column may be split, in place of a space.
+@pub
+setColumnDelimiter : Char -> Column -> Column
+setColumnDelimiter d c = { c | columnDelimiter = Just d }
+
+@pub
+setConstraint : ColumnConstraint -> Column -> Column
+setConstraint k c = { c | constraint = Just k }
+
+@pub
+removeConstraint : Column -> Column
+removeConstraint c = { c | constraint = Nothing }
+
+@pub
+isHidden : Column -> Bool
+isHidden c =
+  case Column.constraint c of
+    Just ColumnConstraint.Hidden -> True
+    _ -> False
+
+-- How the column's cells are aligned, unless a cell says otherwise.
+@pub
+setCellAlignment : CellAlignment -> Column -> Column
+setCellAlignment a c = { c | cellAlignment = Just a }

@@ -1,0 +1,225 @@
+-- A table: the crate's `src/table.rs`, less its terminal detection. A table
+-- here is styled only when asked (`enforceStyling`), and is only as wide as
+-- `setWidth` says.
+--
+-- Copyright Arne Beer and the comfy-table contributors, and the Idyll port's
+-- authors. Licensed under MIT: see LICENSE and COPYRIGHT.
+
+use Std.Collections.Vector as V
+use Std.Collections.Vector (Vector)
+use Picnic.Style.*
+use Picnic.Cells.*
+
+@pub
+record Table = {
+  columns : Vector Column,
+  style : TableStyle,
+  header : Maybe Row,
+  rows : Vector Row,
+  arrangement : ContentArrangement,
+  tableDelimiter : Maybe Char,
+  truncationIndicator : String,
+  tableWidth : Maybe Int,
+  styled : Bool,
+  textOnly : Bool
+  }
+
+-- An empty table, drawn with `asciiFull`.
+@pub
+table : Table
+table =
+  Table {
+    columns = V.empty,
+    style = asciiFull,
+    header = Nothing,
+    rows = V.empty,
+    arrangement = ContentArrangement.Disabled,
+    tableDelimiter = Nothing,
+    truncationIndicator = "\U00002026",
+    tableWidth = Nothing,
+    styled = False,
+    textOnly = False
+    }
+
+-- `t` with a column for each cell of `r` it does not have yet.
+autogenerateColumns : Row -> Table -> Table
+autogenerateColumns r t =
+  let
+    have = V.len (Table.columns t)
+  in let
+    need = V.len (Row.cells r)
+  in if need > have
+    then { t | columns = V.append (Table.columns t) (V.map column (V.range have need)) }
+    else t
+
+@pub
+setHeader : Row -> Table -> Table
+setHeader r t = { autogenerateColumns r t | header = Just r }
+
+@pub
+addRow : Row -> Table -> Table
+addRow r t =
+  let
+    t2 = autogenerateColumns r t
+  in { t2 | rows = V.pushBack (Table.rows t2) (setRowIndex (V.len (Table.rows t2)) r) }
+
+@pub
+addRows : Vector Row -> Table -> Table
+addRows rows t = V.foldl (\acc r -> addRow r acc) t rows
+
+-- `addRow`, if `keep` says so, given the number of rows so far and the row.
+@pub
+addRowIf : (Int -> Row -> Bool) -> Row -> Table -> Table
+addRowIf keep r t = if keep (V.len (Table.rows t)) r then addRow r t else t
+
+-- `addRows`, if `keep` says so, given the number of rows so far and the rows.
+@pub
+addRowsIf : (Int -> Vector Row -> Bool) -> Vector Row -> Table -> Table
+addRowsIf keep rows t = if keep (V.len (Table.rows t)) rows then addRows rows t else t
+
+@pub
+rowCount : Table -> Int
+rowCount t = V.len (Table.rows t)
+
+@pub
+isEmpty : Table -> Bool
+isEmpty t = V.isEmpty (Table.rows t)
+
+-- How wide the table may be, in characters.
+@pub
+setWidth : Int -> Table -> Table
+setWidth w t = { t | tableWidth = Just w }
+
+@pub
+setContentArrangement : ContentArrangement -> Table -> Table
+setContentArrangement a t = { t | arrangement = a }
+
+-- Where long lines may be split, in place of a space.
+@pub
+setDelimiter : Char -> Table -> Table
+setDelimiter d t = { t | tableDelimiter = Just d }
+
+-- What ends a cell cut short by a row's `maxHeight`: `…` unless changed.
+@pub
+setTruncationIndicator : String -> Table -> Table
+setTruncationIndicator s t = { t | truncationIndicator = s }
+
+-- Draw the cells' colours and attributes.
+@pub
+enforceStyling : Table -> Table
+enforceStyling t = { t | styled = True }
+
+-- Style only a cell's text, not the padding around it.
+@pub
+setStyleTextOnly : Table -> Table
+setStyleTextOnly t = { t | textOnly = True }
+
+@pub(pkg)
+shouldStyle : Table -> Bool
+shouldStyle t = Table.styled t
+
+-- The constraints, in order, for as many columns as there are of both.
+@pub
+setConstraints : Vector ColumnConstraint -> Table -> Table
+setConstraints constraints t =
+  let
+    set =
+      \(k : Int) (c : Column) ->
+        case V.get constraints k of
+          Just constraint -> setConstraint constraint c
+          Nothing -> c
+  in {
+    t | columns =
+      V.map
+        (\(k : Int) -> set k (V.getOr (column k) (Table.columns t) k))
+        (V.range 0 (V.len (Table.columns t)))
+    }
+
+@pub
+loadStyle : TableStyle -> Table -> Table
+loadStyle s t = { t | style = s }
+
+@pub
+modifyStyle : (TableStyle -> TableStyle) -> Table -> Table
+modifyStyle f t = { t | style = f (Table.style t) }
+
+@pub
+getColumn : Int -> Table -> Maybe Column
+getColumn k t = V.get (Table.columns t) k
+
+-- `t` with `f` applied to column `k`, if there is one.
+@pub
+updateColumn : Int -> (Column -> Column) -> Table -> Table
+updateColumn k f t =
+  case V.get (Table.columns t) k of
+    Just c -> { t | columns = V.set (Table.columns t) k (f c) }
+    Nothing -> t
+
+-- `t` with a column for every cell of every row.
+@pub
+discoverColumns : Table -> Table
+discoverColumns t = V.foldl (\acc r -> autogenerateColumns r acc) t (Table.rows t)
+
+@pub
+columnCount : Table -> Int
+columnCount t = V.len (Table.columns (discoverColumns t))
+
+@pub
+getRow : Int -> Table -> Maybe Row
+getRow k t = V.get (Table.rows t) k
+
+-- `t` with `f` applied to row `k`, if there is one. Unlike the crate, this
+-- adds columns for any cells the row gains.
+@pub
+updateRow : Int -> (Row -> Row) -> Table -> Table
+updateRow k f t =
+  case V.get (Table.rows t) k of
+    Just r -> discoverColumns { t | rows = V.set (Table.rows t) k (f r) }
+    Nothing -> t
+
+-- Column `k`'s cell in each row, if the row has one.
+@pub
+columnCells : Int -> Table -> Vector (Maybe Cell)
+columnCells k t = V.map (\(r : Row) -> V.get (Row.cells r) k) (Table.rows t)
+
+-- `columnCells`, with the header's cell first.
+@pub
+columnCellsWithHeader : Int -> Table -> Vector (Maybe Cell)
+columnCellsWithHeader k t =
+  let
+    head =
+      case Table.header t of
+        Just h -> V.get (Row.cells h) k
+        Nothing -> Nothing
+  in V.pushFront (columnCells k t) head
+
+-- `widths`, widened to the content of `r`.
+widen : Vector Int -> Row -> Vector Int
+widen widths r =
+  let
+    ws = maxContentWidths r
+  in V.foldl
+    (\acc k ->
+      let
+        w = V.getOr 0 ws k
+      in let w1 = if w < 1 then 1 else w in if V.getOr 0 acc k < w1 then V.set acc k w1 else acc)
+    widths
+    (V.range 0 (cellCount r))
+
+-- The width of each column's widest content, and at least 1.
+@pub
+columnMaxContentWidths : Table -> Vector Int
+columnMaxContentWidths t =
+  let
+    start = V.replicate (V.len (Table.columns t)) 0
+  in let
+    withHeader =
+      case Table.header t of
+        Just h -> widen start h
+        Nothing -> start
+  in V.foldl widen withHeader (Table.rows t)
+
+-- Accessors for the rest of the package.
+@pub(pkg)
+tableColumns : Table -> Vector Column
+tableColumns t = Table.columns t

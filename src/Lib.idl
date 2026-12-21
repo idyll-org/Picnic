@@ -1,0 +1,33 @@
+-- Picnic: tables for the terminal, with borders, alignment, colours, and
+-- content wrapped to fit a width. A port of Rust's `comfy-table` crate,
+-- version 8.0.0.
+--
+--   use Picnic (table, setHeader, addRow, rowOf, render)
+--
+--   render (addRow (rowOf (V.fromList #["Ada", "36"])) (setHeader (rowOf (V.fromList #["Name", "Age"])) table))
+--     -- +------+-----+
+--     -- | Name | Age |
+--     -- +============+
+--     -- | Ada  | 36  |
+--     -- +------+-----+
+
+@pub
+use Picnic.Style.*
+@pub
+use Picnic.Style.CellAlignment.*
+@pub
+use Picnic.Style.Width.*
+@pub
+use Picnic.Style.ColumnConstraint.*
+@pub
+use Picnic.Style.ContentArrangement.*
+@pub
+use Picnic.Style.Color.*
+@pub
+use Picnic.Cells.*
+@pub
+use Picnic.Tables.*
+@pub
+use Picnic.Split (measureTextWidth)
+@pub
+use Picnic.Render.*
