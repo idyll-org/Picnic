@@ -27,15 +27,15 @@ data ColumnConstraint
   -- Not shown at all.
   = Hidden
   -- As wide as its widest content, whatever the table's width.
-    | ContentWidth
+  | ContentWidth
   -- Exactly this wide, padding included.
-    | Absolute Width
+  | Absolute Width
   -- At least this wide, padding included.
-    | LowerBoundary Width
+  | LowerBoundary Width
   -- At most this wide, padding included.
-    | UpperBoundary Width
+  | UpperBoundary Width
   -- Between the two, padding included.
-    | Boundaries Width Width
+  | Boundaries Width Width
 
 -- How content is fitted into the table's width.
 @derive(PartialEq)
@@ -44,66 +44,66 @@ data ContentArrangement
   -- Every column as wide as its content, whatever the table's width.
   = Disabled
   -- Content is wrapped to keep the table within its width.
-    | Dynamic
+  | Dynamic
   -- As `Dynamic`, and the table is widened to fill its width.
-    | DynamicFullWidth
+  | DynamicFullWidth
 
 -- A colour for a cell's text or background.
 @derive(PartialEq)
 @pub
 data Color
   = Reset
-    | Black
-    | DarkGrey
-    | Red
-    | DarkRed
-    | Green
-    | DarkGreen
-    | Yellow
-    | DarkYellow
-    | Blue
-    | DarkBlue
-    | Magenta
-    | DarkMagenta
-    | Cyan
-    | DarkCyan
-    | White
-    | Grey
-    | Rgb Int Int Int
-    | AnsiValue Int
+  | Black
+  | DarkGrey
+  | Red
+  | DarkRed
+  | Green
+  | DarkGreen
+  | Yellow
+  | DarkYellow
+  | Blue
+  | DarkBlue
+  | Magenta
+  | DarkMagenta
+  | Cyan
+  | DarkCyan
+  | White
+  | Grey
+  | Rgb Int Int Int
+  | AnsiValue Int
 
 -- A text attribute for a cell.
 @derive(PartialEq)
 @pub
 data Attribute
   = Reset
-    | Bold
-    | Dim
-    | Italic
-    | Underlined
-    | DoubleUnderlined
-    | Undercurled
-    | Underdotted
-    | Underdashed
-    | SlowBlink
-    | RapidBlink
-    | Reverse
-    | Hidden
-    | CrossedOut
-    | Fraktur
-    | NoBold
-    | NormalIntensity
-    | NoItalic
-    | NoUnderline
-    | NoBlink
-    | NoReverse
-    | NoHidden
-    | NotCrossedOut
-    | Framed
-    | Encircled
-    | OverLined
-    | NotFramedOrEncircled
-    | NotOverLined
+  | Bold
+  | Dim
+  | Italic
+  | Underlined
+  | DoubleUnderlined
+  | Undercurled
+  | Underdotted
+  | Underdashed
+  | SlowBlink
+  | RapidBlink
+  | Reverse
+  | Hidden
+  | CrossedOut
+  | Fraktur
+  | NoBold
+  | NormalIntensity
+  | NoItalic
+  | NoUnderline
+  | NoBlink
+  | NoReverse
+  | NoHidden
+  | NotCrossedOut
+  | Framed
+  | Encircled
+  | OverLined
+  | NotFramedOrEncircled
+  | NotOverLined
 
 -- Every attribute, in the order their sequences are written.
 @pub
@@ -217,16 +217,12 @@ record LineStyle = {
   fill : Maybe Char,
   junction : Maybe Char,
   right : Maybe Char
-  }
+}
 
 -- The characters around content: the left border, the column divider and the
 -- right border.
 @pub
-record ContentLineStyle = {
-  left : Maybe Char,
-  junction : Maybe Char,
-  right : Maybe Char
-  }
+record ContentLineStyle = { left : Maybe Char, junction : Maybe Char, right : Maybe Char }
 
 @pub
 lineStyle : Char -> Char -> Char -> Char -> LineStyle
@@ -270,7 +266,7 @@ setLineLeft v l =
     fill = LineStyle.fill l,
     junction = LineStyle.junction l,
     right = LineStyle.right l
-    }
+  }
 
 @pub
 setLineFill : Maybe Char -> LineStyle -> LineStyle
@@ -280,7 +276,7 @@ setLineFill v l =
     fill = v,
     junction = LineStyle.junction l,
     right = LineStyle.right l
-    }
+  }
 
 @pub
 setLineJunction : Maybe Char -> LineStyle -> LineStyle
@@ -290,7 +286,7 @@ setLineJunction v l =
     fill = LineStyle.fill l,
     junction = v,
     right = LineStyle.right l
-    }
+  }
 
 @pub
 setLineRight : Maybe Char -> LineStyle -> LineStyle
@@ -300,7 +296,7 @@ setLineRight v l =
     fill = LineStyle.fill l,
     junction = LineStyle.junction l,
     right = v
-    }
+  }
 
 @pub
 setContentLeft : Maybe Char -> ContentLineStyle -> ContentLineStyle
@@ -309,7 +305,7 @@ setContentLeft v l =
     left = v,
     junction = ContentLineStyle.junction l,
     right = ContentLineStyle.right l
-    }
+  }
 
 @pub
 setContentJunction : Maybe Char -> ContentLineStyle -> ContentLineStyle
@@ -318,7 +314,7 @@ setContentJunction v l =
     left = ContentLineStyle.left l,
     junction = v,
     right = ContentLineStyle.right l
-    }
+  }
 
 @pub
 setContentRight : Maybe Char -> ContentLineStyle -> ContentLineStyle
@@ -327,7 +323,7 @@ setContentRight v l =
     left = ContentLineStyle.left l,
     junction = ContentLineStyle.junction l,
     right = v
-    }
+  }
 
 isSome : Maybe Char -> Bool
 isSome (Just _) = True
@@ -349,7 +345,7 @@ record TableStyle = {
   contentLines : ContentLineStyle,
   rowSeparator : LineStyle,
   bottomBorder : LineStyle
-  }
+}
 
 -- No lines at all: the crate's `NOTHING`.
 @pub
@@ -362,7 +358,7 @@ tableStyle =
     contentLines = noContentLine,
     rowSeparator = noLine,
     bottomBorder = noLine
-    }
+  }
 
 -- `s` with rounded outer corners.
 @pub
@@ -441,7 +437,7 @@ asciiFull =
     contentLines = contentLineStyle '|' '|' '|',
     rowSeparator = lineStyle '|' '-' '+' '|',
     bottomBorder = lineStyle '+' '-' '+' '+'
-    }
+  }
 
 @pub
 asciiFullCondensed : TableStyle
@@ -502,7 +498,7 @@ utf8Full =
     contentLines = contentLineStyle '│' '┆' '│',
     rowSeparator = lineStyle '├' '╌' '┼' '┤',
     bottomBorder = lineStyle '└' '─' '┴' '┘'
-    }
+  }
 
 @pub
 utf8FullCondensed : TableStyle
