@@ -20,7 +20,7 @@ record Cell = {
   fg : Maybe Color,
   bg : Maybe Color,
   attributes : Vector Attribute
-  }
+}
 
 instance PartialEq Cell where
   (==) a b =
@@ -42,7 +42,7 @@ cell text =
     fg = Nothing,
     bg = Nothing,
     attributes = V.empty
-    }
+  }
 
 -- The cell's text.
 @pub
@@ -78,11 +78,7 @@ addAttributes attrs c = { c | attributes = V.append (Cell.attributes c) attrs }
 
 -- A row: its cells, and how many lines it may take.
 @pub
-record Row = {
-  rowIndex : Maybe Int,
-  cells : Vector Cell,
-  maxHeight : Maybe Int
-  }
+record Row = { rowIndex : Maybe Int, cells : Vector Cell, maxHeight : Maybe Int }
 
 instance PartialEq Row where
   (==) a b =
@@ -136,7 +132,7 @@ record Column = {
   columnDelimiter : Maybe Char,
   cellAlignment : Maybe CellAlignment,
   constraint : Maybe ColumnConstraint
-  }
+}
 
 -- The column at `index`, with a space of padding on each side.
 @pub
@@ -148,7 +144,7 @@ column index =
     columnDelimiter = Nothing,
     cellAlignment = Nothing,
     constraint = Nothing
-    }
+  }
 
 -- Spaces to the left and right of the column's content.
 @pub

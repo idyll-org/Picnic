@@ -22,7 +22,7 @@ record Table = {
   tableWidth : Maybe Int,
   styled : Bool,
   textOnly : Bool
-  }
+}
 
 -- An empty table, drawn with `asciiFull`.
 @pub
@@ -39,7 +39,7 @@ table =
     tableWidth = Nothing,
     styled = False,
     textOnly = False
-    }
+  }
 
 -- `t` with a column for each cell of `r` it does not have yet.
 autogenerateColumns : Row -> Table -> Table

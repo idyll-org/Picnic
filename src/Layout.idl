@@ -20,7 +20,7 @@ record DisplayInfo = {
   contentWidth : Int,
   infoAlignment : Maybe CellAlignment,
   hidden : Bool
-  }
+}
 
 instance PartialEq DisplayInfo where
   (==) a b =
@@ -40,7 +40,7 @@ displayInfo c contentWidth =
     contentWidth = if contentWidth == 0 then 1 else contentWidth,
     infoAlignment = Column.cellAlignment c,
     hidden = isHidden c
-    }
+  }
 
 -- Readers for `Format`.
 @pub(pkg)
@@ -204,7 +204,7 @@ record Arrangement = {
   infos : Vector (Maybe DisplayInfo),
   remainingWidth : Int,
   remainingColumns : Int
-  }
+}
 
 averageSpace : Arrangement -> Int
 averageSpace s =
@@ -221,7 +221,7 @@ fixColumn s col w =
         infos = V.set (Arrangement.infos s) (Column.index col) (Just (displayInfo col w)),
         remainingWidth = sat (Arrangement.remainingWidth s) w,
         remainingColumns = Arrangement.remainingColumns s - 1
-        }
+      }
   in (s2, Arrangement.remainingColumns s2 > 0)
 
 isShown : Maybe DisplayInfo -> Bool
@@ -258,7 +258,7 @@ startState t infos visible tableWidth =
     infos = infos,
     remainingWidth = afterFixed,
     remainingColumns = countUndecidedVisible visible infos
-    }
+  }
 
 -- One pass of `step` over the undecided columns, from the `k`th, in order.
 -- `step` gives the new state, whether the pass should stop, and whether it
@@ -266,9 +266,7 @@ startState t infos visible tableWidth =
 @terminating
 passFrom
    : Table
-  -> (Arrangement
-  -> Column
-  -> (Arrangement, Bool, Bool))
+  -> (Arrangement -> Column -> (Arrangement, Bool, Bool))
   -> Int
   -> Arrangement
   -> Bool
@@ -285,9 +283,7 @@ passFrom t step k s found =
 
 passOver
    : Table
-  -> (Arrangement
-  -> Column
-  -> (Arrangement, Bool, Bool))
+  -> (Arrangement -> Column -> (Arrangement, Bool, Bool))
   -> Arrangement
   -> (Arrangement, Bool)
 passOver t step s0 = passFrom t step 0 s0 False
@@ -296,9 +292,7 @@ passOver t step s0 = passFrom t step 0 s0 False
 @terminating
 repeatPasses
    : Table
-  -> (Arrangement
-  -> Column
-  -> (Arrangement, Bool, Bool))
+  -> (Arrangement -> Column -> (Arrangement, Bool, Bool))
   -> Arrangement
   -> Arrangement
 repeatPasses t step s =
