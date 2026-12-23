@@ -12,7 +12,7 @@ use Std.Collections.Vector (Vector)
 -- Where a cell's text sits within its column.
 @derive(PartialEq)
 @pub
-data CellAlignment = AlignLeft | AlignRight | AlignCenter
+data CellAlignment = Left | Right | Center
 
 -- A width: a number of characters, or a share of the table's width, with
 -- borders taken out.
@@ -544,9 +544,9 @@ nothing = tableStyle
 
 -- Equality, written out: a derived `PartialEq` is not found for these types.
 alignmentTag : CellAlignment -> Int
-alignmentTag CellAlignment.AlignLeft = 0
-alignmentTag CellAlignment.AlignRight = 1
-alignmentTag CellAlignment.AlignCenter = 2
+alignmentTag CellAlignment.Left = 0
+alignmentTag CellAlignment.Right = 1
+alignmentTag CellAlignment.Center = 2
 
 -- Distinct for distinct colours.
 colorKey : Color -> String
