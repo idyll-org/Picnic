@@ -100,13 +100,13 @@ alignLine t info c line =
         Nothing ->
           case infoAlignmentOf info of
             Just a -> a
-            Nothing -> CellAlignment.AlignLeft
+            Nothing -> CellAlignment.Left
   in let
     pads =
       case alignment of
-        CellAlignment.AlignLeft -> (0, remaining)
-        CellAlignment.AlignRight -> (remaining, 0)
-        CellAlignment.AlignCenter -> ((remaining + 1) / 2, remaining / 2)
+        CellAlignment.Left -> (0, remaining)
+        CellAlignment.Right -> (remaining, 0)
+        CellAlignment.Center -> ((remaining + 1) / 2, remaining / 2)
   in let
     padding = infoPaddingOf info
   in let

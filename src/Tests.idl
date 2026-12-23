@@ -68,8 +68,7 @@ namedColors =
   ]
 
 alignments : Vector CellAlignment
-alignments =
-  V.fromList #[CellAlignment.AlignLeft, CellAlignment.AlignRight, CellAlignment.AlignCenter]
+alignments = V.fromList #[CellAlignment.Left, CellAlignment.Right, CellAlignment.Center]
 
 presetStyles : Vector TableStyle
 presetStyles =
@@ -131,7 +130,7 @@ readCell cs i =
   in let
     c2 =
       if fst alignment > 0
-        then setAlignment (V.getOr CellAlignment.AlignLeft alignments (fst alignment - 1)) c1
+        then setAlignment (V.getOr CellAlignment.Left alignments (fst alignment - 1)) c1
         else c1
   in let
     c3 = case fst fg of { Just color -> setFg color c2; Nothing -> c2 }
@@ -250,7 +249,7 @@ readColumnOp cs i t =
     (2, next) ->
       (case num cs next 1 of
         (a, after) ->
-          (updateColumn k (setCellAlignment (V.getOr CellAlignment.AlignLeft alignments a)) t, after))
+          (updateColumn k (setCellAlignment (V.getOr CellAlignment.Left alignments a)) t, after))
     (3, next) ->
       (case readConstraint cs next of (c, after) -> (updateColumn k (setConstraint c) t, after))
     (_, next) -> (updateColumn k removeConstraint t, next)

@@ -39,7 +39,7 @@ main u =
     t2 = setHeader (rowOf (V.fromList #["Name", "Role", "Notes"])) t1
     t3 = addRow (rowOf (V.fromList #["Ada", "Engineer", "Wrote the first published program"])) t2
     grace =
-      row (V.fromList #[cell "Grace", cell "Admiral", setAlignment AlignRight (cell "Found a moth")])
+      row (V.fromList #[cell "Grace", cell "Admiral", setAlignment CellAlignment.Right (cell "Found a moth")])
     t4 = updateColumn 1 (setConstraint (UpperBoundary (Fixed 10))) (addRow grace t3)
   in putStrLn (render t4)
 ```
@@ -94,7 +94,8 @@ it is. This port does neither:
   `setMaxHeight n`. A row with a maximum height cuts its cells short and ends
   them with the truncation indicator.
 - **Cells:** `cell text`, where a newline starts a new line. Change them with:
-  - `setAlignment` (`AlignLeft`, `AlignRight` or `AlignCenter`);
+  - `setAlignment` (`CellAlignment.Left`, `CellAlignment.Right` or
+    `CellAlignment.Center`);
   - `setCellDelimiter`;
   - `setFg` and `setBg` with a `Color`: the named colours, `Rgb r g b` or
     `AnsiValue n`;
@@ -132,10 +133,10 @@ names, so these stand in for record updates). Change a `TableStyle` with
 record updates, `{ s | rowSeparator = noLine }`. Then pass the result to
 `loadStyle`, or change the current style with `modifyStyle`.
 
-Because constructor names clash, `Attribute` constructors are not exported
-unqualified: write `Attribute.Bold`. `CellAlignment` constructors are
-`AlignLeft`, `AlignRight` and `AlignCenter`, so that they do not collide with
-`Either`'s `Left` and `Right`.
+Because constructor names clash, `Attribute` and `CellAlignment`
+constructors are not exported unqualified: write `Attribute.Bold` and
+`CellAlignment.Left` (a bare `Left` and `Right` would collide with
+`Either`'s).
 
 ## How it's made
 

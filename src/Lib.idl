@@ -14,8 +14,6 @@
 @pub
 use Picnic.Style.*
 @pub
-use Picnic.Style.CellAlignment.*
-@pub
 use Picnic.Style.Width.*
 @pub
 use Picnic.Style.ColumnConstraint.*
