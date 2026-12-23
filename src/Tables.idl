@@ -70,12 +70,16 @@ addRows rows t = V.foldl (\acc r -> addRow r acc) t rows
 -- `addRow`, if `keep` says so, given the number of rows so far and the row.
 @pub
 addRowIf : (Int -> Row -> Bool) -> Row -> Table -> Table
-addRowIf keep r t = if keep (V.len (Table.rows t)) r then addRow r t else t
+addRowIf keep r t
+  | keep (V.len (Table.rows t)) r = addRow r t
+  | otherwise = t
 
 -- `addRows`, if `keep` says so, given the number of rows so far and the rows.
 @pub
 addRowsIf : (Int -> Vector Row -> Bool) -> Vector Row -> Table -> Table
-addRowsIf keep rows t = if keep (V.len (Table.rows t)) rows then addRows rows t else t
+addRowsIf keep rows t
+  | keep (V.len (Table.rows t)) rows = addRows rows t
+  | otherwise = t
 
 @pub
 rowCount : Table -> Int

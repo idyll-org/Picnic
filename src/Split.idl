@@ -17,17 +17,17 @@ measureTextWidth : String -> Int
 measureTextWidth s = width s
 
 sat : Int -> Int -> Int
-sat a b = if a > b then a - b else 0
+sat a b
+  | a > b = a - b
+  | otherwise = 0
 
 -- Whether the bytes of `s` from `i` on are all printable ASCII.
 @terminating
 plainFrom : String -> Int -> Bool
-plainFrom s i =
-  if i >= stringByteLength s
-    then True
-    else let
-      b = Std.Maybe.withDefault 0 (S.byteAt s i)
-    in b >= 32 and b < 127 and plainFrom s (i + 1)
+plainFrom s i
+  | i >= stringByteLength s = True
+  | otherwise =
+    let b = Std.Maybe.withDefault 0 (S.byteAt s i) in b >= 32 and b < 127 and plainFrom s (i + 1)
 
 -- Where the graphemes from the `k`th, after `used` columns, go past `allowed`.
 @terminating
@@ -57,10 +57,9 @@ minFreeChars = 2
 
 -- Finishes the current line if there is no room left on it.
 full : Int -> Vector String -> String -> Int -> (Vector String, String, Int)
-full contentWidth lines current len =
-  if len > sat contentWidth minFreeChars
-    then (V.pushBack lines current, "", 0)
-    else (lines, current, len)
+full contentWidth lines current len
+  | len > sat contentWidth minFreeChars = (V.pushBack lines current, "", 0)
+  | otherwise = (lines, current, len)
 
 @terminating
 splitGo : Int -> String -> Int -> List String -> Vector String -> String -> Int -> Vector String

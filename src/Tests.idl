@@ -19,10 +19,10 @@ use Picnic.Render.*
 
 @terminating
 numFrom : String -> Int -> Int -> Int -> Int -> Int
-numFrom cs i n k acc =
-  if k >= n
-    then acc
-    else numFrom cs i n (k + 1) (acc * 64 + (Std.Maybe.withDefault 0 (S.byteAt cs (i + k)) - 48))
+numFrom cs i n k acc
+  | k >= n = acc
+  | otherwise =
+    numFrom cs i n (k + 1) (acc * 64 + (Std.Maybe.withDefault 0 (S.byteAt cs (i + k)) - 48))
 
 -- A base-64 number of `n` digits at `i`, and where the next field starts.
 num : String -> Int -> Int -> (Int, Int)
@@ -102,10 +102,10 @@ readColor cs i =
 
 @terminating
 readAttrs : String -> Int -> Int -> Int -> Cell -> (Cell, Int)
-readAttrs cs count k at c =
-  if k >= count
-    then (c, at)
-    else case num cs at 1 of
+readAttrs cs count k at c
+  | k >= count = (c, at)
+  | otherwise =
+    case num cs at 1 of
       (a, next) ->
         readAttrs cs count (k + 1) next (addAttribute (V.getOr Attribute.Reset allAttributes a) c)
 
@@ -140,10 +140,10 @@ readCell cs i =
 
 @terminating
 readCells : String -> Int -> Int -> Int -> Vector Cell -> (Vector Cell, Int)
-readCells cs count k at acc =
-  if k >= count
-    then (acc, at)
-    else case readCell cs at of (c, next) -> readCells cs count (k + 1) next (V.pushBack acc c)
+readCells cs count k at acc
+  | k >= count = (acc, at)
+  | otherwise =
+    case readCell cs at of (c, next) -> readCells cs count (k + 1) next (V.pushBack acc c)
 
 readRow : String -> Int -> (Row, Int)
 readRow cs i =
@@ -204,10 +204,10 @@ override s _ slot value = { s | bottomBorder = setSlot (TableStyle.bottomBorder 
 
 @terminating
 readOverrides : String -> Int -> Int -> Int -> TableStyle -> (TableStyle, Int)
-readOverrides cs count k at s =
-  if k >= count
-    then (s, at)
-    else let
+readOverrides cs count k at s
+  | k >= count = (s, at)
+  | otherwise =
+    let
       part = num cs at 1
     in let
       slot = num cs (snd part) 1
@@ -257,8 +257,9 @@ readColumnOp cs i t =
 -- Repeats `step` `n` times from `i`, threading `x`.
 @terminating
 times : Int -> Int -> Int -> b -> (Int -> b -> (b, Int)) -> (b, Int)
-times n k at x step =
-  if k >= n then (x, at) else case step at x of (x2, next) -> times n (k + 1) next x2 step
+times n k at x step
+  | k >= n = (x, at)
+  | otherwise = case step at x of (x2, next) -> times n (k + 1) next x2 step
 
 arrangements : Vector ContentArrangement
 arrangements =
@@ -326,7 +327,9 @@ readTable cs i =
 -- --- checking -----------------------------------------------------------------------------
 
 boolText : Bool -> String
-boolText b = if b then "true" else "false"
+boolText b
+  | b = "true"
+  | otherwise = "false"
 
 runCase : String -> Int -> (Vector String, Vector String, Int)
 runCase cs i =
@@ -360,10 +363,10 @@ check
   -> Int
   -> Vector (Int, Vector String, Vector String)
   -> (Int, Vector (Int, Vector String, Vector String))
-check cs i n bad =
-  if i >= stringByteLength cs
-    then (n, bad)
-    else case runCase cs i of
+check cs i n bad
+  | i >= stringByteLength cs = (n, bad)
+  | otherwise =
+    case runCase cs i of
       (want, got, next) ->
         check cs next (n + 1) (if want == got then bad else V.pushBack bad (n, want, got))
 

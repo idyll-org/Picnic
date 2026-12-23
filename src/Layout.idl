@@ -70,10 +70,14 @@ infoWidth i =
   DisplayInfo.contentWidth i + fst (DisplayInfo.infoPadding i) + snd (DisplayInfo.infoPadding i)
 
 sat : Int -> Int -> Int
-sat a b = if a > b then a - b else 0
+sat a b
+  | a > b = a - b
+  | otherwise = 0
 
 minInt : Int -> Int -> Int
-minInt a b = if a < b then a else b
+minInt a b
+  | a < b = a
+  | otherwise = b
 
 -- --- helpers ------------------------------------------------------------------------------
 
@@ -207,10 +211,9 @@ record Arrangement = {
 }
 
 averageSpace : Arrangement -> Int
-averageSpace s =
-  if Arrangement.remainingColumns s == 0
-    then 0
-    else Arrangement.remainingWidth s / Arrangement.remainingColumns s
+averageSpace s
+  | Arrangement.remainingColumns s == 0 = 0
+  | otherwise = Arrangement.remainingWidth s / Arrangement.remainingColumns s
 
 -- `s` with `col` fixed at `w`, and whether any column is left.
 fixColumn : Arrangement -> Column -> Int -> (Arrangement, Bool)
@@ -335,10 +338,10 @@ averageStep t visible maxWidths s col =
 
 @terminating
 averageLoop : Table -> Int -> Vector Int -> Arrangement -> Arrangement
-averageLoop t visible maxWidths s =
-  if Arrangement.remainingColumns s == 0 or averageSpace s == 0
-    then s
-    else case passOver t (averageStep t visible maxWidths) s of
+averageLoop t visible maxWidths s
+  | Arrangement.remainingColumns s == 0 or averageSpace s == 0 = s
+  | otherwise =
+    case passOver t (averageStep t visible maxWidths) s of
       (s2, again) -> if again then averageLoop t visible maxWidths s2 else s2
 
 -- Fixes columns that fit into the average space, or whose upper boundary
@@ -347,7 +350,9 @@ fitIntoAverage : Table -> Int -> Vector Int -> Arrangement -> Arrangement
 fitIntoAverage t visible maxWidths s0 = averageLoop t visible maxWidths s0
 
 maxInt : Int -> Int -> Int
-maxInt a b = if a > b then a else b
+maxInt a b
+  | a > b = a
+  | otherwise = b
 
 -- The widest line of column `col` once split to `average` columns.
 longestLineAfterSplit : Int -> Column -> Table -> Int

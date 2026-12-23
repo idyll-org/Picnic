@@ -19,7 +19,9 @@ use Picnic.Split (splitLine)
 use Picnic.Layout (DisplayInfo, infoWidth, infoPaddingOf, infoDelimiterOf, infoContentWidth, infoAlignmentOf, infoHidden)
 
 sat : Int -> Int -> Int
-sat a b = if a > b then a - b else 0
+sat a b
+  | a > b = a - b
+  | otherwise = 0
 
 spaces : Int -> String
 spaces n = S.repeat " " n
@@ -42,10 +44,10 @@ isSet Nothing = False
 
 -- `line` in the cell's colours and attributes, as crossterm writes them.
 styleLine : String -> Cell -> String
-styleLine line c =
-  if not (isSet (Cell.fg c)) and not (isSet (Cell.bg c)) and V.isEmpty (Cell.attributes c)
-    then line
-    else let
+styleLine line c
+  | not (isSet (Cell.fg c)) and not (isSet (Cell.bg c)) and V.isEmpty (Cell.attributes c) = line
+  | otherwise =
+    let
       bg =
         case Cell.bg c of
           Just color -> setBackground color
@@ -157,7 +159,9 @@ cellLines t r info c =
   in V.map (alignLine t info c) capped
 
 maxLen : Int -> (Vector String, DisplayInfo) -> Int
-maxLen m col = if V.len (fst col) > m then V.len (fst col) else m
+maxLen m col
+  | V.len (fst col) > m = V.len (fst col)
+  | otherwise = m
 
 -- The row as lines, each a vector of the visible columns' parts.
 @pub(pkg)

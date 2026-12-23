@@ -47,8 +47,9 @@ isWhitespace c =
 -- the end is taken off.
 @terminating
 keptLength : Array Char -> Int -> Int
-keptLength cs n =
-  if n > 0 and isWhitespace (arrayGetOr ' ' cs (n - 1)) then keptLength cs (n - 1) else n
+keptLength cs n
+  | n > 0 and isWhitespace (arrayGetOr ' ' cs (n - 1)) = keptLength cs (n - 1)
+  | otherwise = n
 
 -- `s` without the whitespace at its end.
 trimEnd : String -> String
