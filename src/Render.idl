@@ -23,8 +23,7 @@ render t = S.join "\n" (V.toList (lines t))
 -- Rust's `char::is_whitespace`.
 isWhitespace : Char -> Bool
 isWhitespace c =
-  let
-    cp = charCode c
+  let cp = charCode c
   in (cp >= 9 and cp <= 13)
     or cp == 32
     -- U+0085
