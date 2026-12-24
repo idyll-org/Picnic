@@ -47,7 +47,7 @@ cell text =
 -- The cell's text.
 @pub
 cellContent : Cell -> String
-cellContent c = S.join "\n" (V.toList (Cell.content c))
+cellContent c = c |> Cell.content |> V.toList |> S.join "\n"
 
 -- Where long lines of the cell may be split, in place of a space.
 @pub

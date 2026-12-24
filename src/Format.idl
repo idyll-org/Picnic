@@ -57,14 +57,13 @@ styleLine line c
           Just color -> setForeground color
           Nothing -> ""
       attrs =
-        joinV
-          ""
-          (V.map
-            (\(a : Attribute) -> "\x1B[${attributeSgr a}m")
-            (V.filter (\(a : Attribute) ->
-              V.any (\(b : Attribute) -> attributeEq b a) (Cell.attributes c)) allAttributes))
+        allAttributes
+          |> V.filter (\(a : Attribute) ->
+            V.any (\(b : Attribute) -> attributeEq b a) (Cell.attributes c))
+          |> V.map (\(a : Attribute) -> "\x1B[${attributeSgr a}m")
+          |> joinV ""
       after =
-        if not (V.isEmpty (Cell.attributes c))
+        if c |> Cell.attributes |> V.isEmpty |> not
           then "\x1B[0m"
           else let
             resetBg = if isSet (Cell.bg c) then setBackground Color.Reset else ""
@@ -195,25 +194,28 @@ visibleWidths infos = V.map infoWidth (V.filter (\(i : DisplayInfo) -> not (info
 horizontal : Table -> Vector DisplayInfo -> LineStyle -> Bool -> String
 horizontal t infos l junctions =
   let
-    fill = charText (orSpace (LineStyle.fill l))
-    junction = if junctions then charText (orSpace (LineStyle.junction l)) else ""
-    middle = joinV junction (V.map (\(n : Int) -> S.repeat fill n) (visibleWidths infos))
-    left = if hasLeftBorder (Table.style t) then charText (orSpace (LineStyle.left l)) else ""
-    right = if hasRightBorder (Table.style t) then charText (orSpace (LineStyle.right l)) else ""
+    fill = l |> LineStyle.fill |> orSpace |> charText
+    junction = if junctions then l |> LineStyle.junction |> orSpace |> charText else ""
+    middle = infos |> visibleWidths |> V.map (\(n : Int) -> S.repeat fill n) |> joinV junction
+    left = if hasLeftBorder (Table.style t) then l |> LineStyle.left |> orSpace |> charText else ""
+    right =
+      if hasRightBorder (Table.style t) then l |> LineStyle.right |> orSpace |> charText else ""
   in left ++ middle ++ right
 
 contentLine : Table -> ContentLineStyle -> Vector String -> String
 contentLine t style parts =
   let
     left =
-      if hasLeftBorder (Table.style t) then charText (orSpace (ContentLineStyle.left style)) else ""
+      if hasLeftBorder (Table.style t)
+        then style |> ContentLineStyle.left |> orSpace |> charText
+        else ""
     divider =
       if hasVerticalLines (Table.style t)
-        then charText (orSpace (ContentLineStyle.junction style))
+        then style |> ContentLineStyle.junction |> orSpace |> charText
         else ""
     right =
       if hasRightBorder (Table.style t)
-        then charText (orSpace (ContentLineStyle.right style))
+        then style |> ContentLineStyle.right |> orSpace |> charText
         else ""
   in left ++ joinV divider parts ++ right
 
