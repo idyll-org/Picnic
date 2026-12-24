@@ -96,9 +96,7 @@ countBorderColumns : Table -> Int -> Int
 countBorderColumns t visible =
   let
     left = if hasLeftBorder (Table.style t) then 1 else 0
-  in let
     right = if hasRightBorder (Table.style t) then 1 else 0
-  in let
     dividers = if hasVerticalLines (Table.style t) then sat visible 1 else 0
   in left + right + dividers
 
@@ -128,7 +126,6 @@ absoluteValue t w visible =
         Just tw ->
           let
             percent = minInt p 100
-          in let
             usable = sat tw (countBorderColumns t visible)
           in Just (minInt (usable * percent / 100) 65535)
 
@@ -193,7 +190,6 @@ arrangeDisabled t infos visible maxWidths =
         then acc
         else let
           w = V.getOr 0 maxWidths (Column.index col)
-        in let
           capped =
             case upperOf t (Column.constraint col) visible of
               Just maxWidth -> if maxWidth < w then absoluteWidthWithPadding col maxWidth else w
@@ -242,13 +238,11 @@ startState : Table -> Vector (Maybe DisplayInfo) -> Int -> Int -> Arrangement
 startState t infos visible tableWidth =
   let
     afterBorders = sat tableWidth (countBorderColumns t visible)
-  in let
     afterPadding =
       V.foldl
         (\w (col : Column) -> if isDecided infos col then w else sat w (paddingWidth col))
         afterBorders
         (Table.columns t)
-  in let
     afterFixed =
       V.foldl
         (\w (m : Maybe DisplayInfo) ->
@@ -319,7 +313,6 @@ averageStep : Table -> Int -> Vector Int -> Arrangement -> Column -> (Arrangemen
 averageStep t visible maxWidths s col =
   let
     maxColumnWidth = V.getOr 0 maxWidths (Column.index col)
-  in let
     byUpper =
       case upperOf t (Column.constraint col) visible of
         Just maxWidth ->
@@ -385,7 +378,6 @@ optimizeStep : Table -> Arrangement -> Column -> (Arrangement, Bool, Bool)
 optimizeStep t s col =
   let
     average = averageSpace s
-  in let
     longest = longestLineAfterSplit average col t
   in if sat average longest >= 3
     then case fixColumn s col (minInt longest 65535) of (s2, more) -> (s2, not more, more)
@@ -400,7 +392,6 @@ evenWidths : Int -> Int -> Vector Int
 evenWidths width count =
   let
     average = width / count
-  in let
     excess = width - average * count
   in V.map (\(k : Int) -> if k < excess then average + 1 else average) (V.range 0 count)
 
@@ -413,7 +404,6 @@ useFullWidth s =
     then s
     else let
       widths = evenWidths (Arrangement.remainingWidth s) visible
-    in let
       step =
         \(acc : (Vector (Maybe DisplayInfo), Int)) (m : Maybe DisplayInfo) ->
           case acc of
@@ -436,7 +426,6 @@ distributeRemaining : Table -> Arrangement -> Arrangement
 distributeRemaining t s =
   let
     widths = evenWidths (Arrangement.remainingWidth s) (Arrangement.remainingColumns s)
-  in let
     step =
       \(acc : (Vector (Maybe DisplayInfo), Int)) (col : Column) ->
         case acc of
@@ -459,11 +448,8 @@ arrangeDynamic
 arrangeDynamic t infos visible tableWidth maxWidths =
   let
     s0 = startState t infos visible tableWidth
-  in let
     s1 = if Arrangement.remainingColumns s0 > 0 then enforceLowerBoundaries t visible s0 else s0
-  in let
     s2 = fitIntoAverage t visible maxWidths s1
-  in let
     s3 = if Arrangement.remainingColumns s2 > 0 then optimizeAfterSplit t s2 else s2
   in if Arrangement.remainingColumns s3 == 0
     then Arrangement.infos
@@ -490,9 +476,7 @@ arrangeContent : Table -> Vector DisplayInfo
 arrangeContent t =
   let
     maxWidths = columnMaxContentWidths t
-  in let
     visible = countVisibleColumns (Table.columns t)
-  in let
     constrained =
       V.foldl
         (\infos (col : Column) ->
