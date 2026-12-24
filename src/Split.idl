@@ -44,7 +44,6 @@ splitLongWord : Int -> String -> (String, String)
 splitLongWord allowed word =
   let
     n = stringByteLength word
-  in let
     at =
       if plainFrom word 0
         then (if n < allowed then n else allowed)
@@ -69,16 +68,12 @@ splitGo contentWidth d delimiterWidth stack lines current len =
     next :: rest ->
       let
         nextLen = width next
-      in let
         fresh = current == ""
-      in let
         added = if fresh then nextLen + len else nextLen + len + 1
-      in let
         remaining = if fresh then contentWidth - len else sat (contentWidth - len) 1
       in if added <= contentWidth
         then let
           joined = if fresh then next else current ++ d ++ next
-        in let
           joinedLen = if fresh then len + nextLen else len + delimiterWidth + nextLen
         in case full contentWidth lines joined joinedLen of
           (l2, c2, n2) -> splitGo contentWidth d delimiterWidth rest l2 c2 n2
@@ -92,9 +87,7 @@ splitGo contentWidth d delimiterWidth stack lines current len =
                 if fresh and head == ""
                   then let
                     cs = stringToChars tail
-                  in let
                     first = charsToString (arraySlice cs 0 1)
-                  in let
                     others = charsToString (arraySlice cs 1 (arrayLen cs))
                   in splitGo
                     contentWidth

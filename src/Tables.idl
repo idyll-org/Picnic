@@ -46,7 +46,6 @@ autogenerateColumns : Row -> Table -> Table
 autogenerateColumns r t =
   let
     have = V.len (Table.columns t)
-  in let
     need = V.len (Row.cells r)
   in if need > have
     then { t | columns = V.append (Table.columns t) (V.map column (V.range have need)) }
@@ -206,7 +205,8 @@ widen widths r =
     (\acc k ->
       let
         w = V.getOr 0 ws k
-      in let w1 = if w < 1 then 1 else w in if V.getOr 0 acc k < w1 then V.set acc k w1 else acc)
+        w1 = if w < 1 then 1 else w
+      in if V.getOr 0 acc k < w1 then V.set acc k w1 else acc)
     widths
     (V.range 0 (cellCount r))
 
@@ -216,7 +216,6 @@ columnMaxContentWidths : Table -> Vector Int
 columnMaxContentWidths t =
   let
     start = V.replicate (V.len (Table.columns t)) 0
-  in let
     withHeader =
       case Table.header t of
         Just h -> widen start h

@@ -95,9 +95,9 @@ readColor cs i =
     (2, next) ->
       let
         r = num cs next 2
-      in let
         g = num cs (snd r) 2
-      in let b = num cs (snd g) 2 in (Just (Color.Rgb (fst r) (fst g) (fst b)), snd b)
+        b = num cs (snd g) 2
+      in (Just (Color.Rgb (fst r) (fst g) (fst b)), snd b)
     (_, next) -> let v = num cs next 2 in (Just (Color.AnsiValue (fst v)), snd v)
 
 @terminating
@@ -113,28 +113,18 @@ readCell : String -> Int -> (Cell, Int)
 readCell cs i =
   let
     content = str cs i
-  in let
     d = maybeAt cs (snd content) (charAt cs)
-  in let
     alignment = num cs (snd d) 1
-  in let
     fg = readColor cs (snd alignment)
-  in let
     bg = readColor cs (snd fg)
-  in let
     count = num cs (snd bg) 1
-  in let
     c0 = cell (fst content)
-  in let
     c1 = case fst d of { Just ch -> setCellDelimiter ch c0; Nothing -> c0 }
-  in let
     c2 =
       if fst alignment > 0
         then setAlignment (V.getOr CellAlignment.Left alignments (fst alignment - 1)) c1
         else c1
-  in let
     c3 = case fst fg of { Just color -> setFg color c2; Nothing -> c2 }
-  in let
     c4 = case fst bg of { Just color -> setBg color c3; Nothing -> c3 }
   in readAttrs cs (fst count) 0 (snd count) c4
 
@@ -149,7 +139,6 @@ readRow : String -> Int -> (Row, Int)
 readRow cs i =
   let
     height = maybeAt cs i (\(at : Int) -> num cs at 1)
-  in let
     count = num cs (snd height) 1
   in case readCells cs (fst count) 0 (snd count) V.empty of
     (cells, next) ->
@@ -176,7 +165,6 @@ readConstraint cs i =
     (_, next) ->
       let
         lower = readWidth cs next
-      in let
         upper = readWidth cs (snd lower)
       in (ColumnConstraint.Boundaries (fst lower) (fst upper), snd upper)
 
@@ -209,9 +197,7 @@ readOverrides cs count k at s
   | otherwise =
     let
       part = num cs at 1
-    in let
       slot = num cs (snd part) 1
-    in let
       value = maybeAt cs (snd slot) (charAt cs)
     in readOverrides cs count (k + 1) (snd value) (override s (fst part) (fst slot) (fst value))
 
@@ -219,17 +205,11 @@ readStyle : String -> Int -> (TableStyle, Int)
 readStyle cs i =
   let
     preset = num cs i 1
-  in let
     rounded = flag cs (snd preset)
-  in let
     solid = flag cs (snd rounded)
-  in let
     count = num cs (snd solid) 1
-  in let
     base = V.getOr nothing presetStyles (fst preset)
-  in let
     s1 = if fst rounded then withRoundedCorners base else base
-  in let
     s2 = if fst solid then withSolidInnerBorders s1 else s1
   in readOverrides cs (fst count) 0 (snd count) s2
 
@@ -237,13 +217,13 @@ readColumnOp : String -> Int -> Table -> (Table, Int)
 readColumnOp cs i t =
   let
     index = num cs i 1
-  in let
     k = fst index
   in case num cs (snd index) 1 of
     (0, next) ->
       let
         l = num cs next 1
-      in let r = num cs (snd l) 1 in (updateColumn k (setPadding (fst l, fst r)) t, snd r)
+        r = num cs (snd l) 1
+      in (updateColumn k (setPadding (fst l, fst r)) t, snd r)
     (1, next) ->
       (case charAt cs next of (d, after) -> (updateColumn k (setColumnDelimiter d) t, after))
     (2, next) ->
@@ -279,48 +259,28 @@ readTable : String -> Int -> (Table, Int)
 readTable cs i =
   let
     style = readStyle cs i
-  in let
     arrangement = num cs (snd style) 1
-  in let
     width = maybeAt cs (snd arrangement) (\(at : Int) -> num cs at 2)
-  in let
     d = maybeAt cs (snd width) (charAt cs)
-  in let
     indicator = maybeAt cs (snd d) (str cs)
-  in let
     styled = flag cs (snd indicator)
-  in let
     textOnly = flag cs (snd styled)
-  in let
     t0 =
       setContentArrangement
         (V.getOr ContentArrangement.Disabled arrangements (fst arrangement))
         (loadStyle (fst style) table)
-  in let
     t1 = case fst width of { Just w -> setWidth w t0; Nothing -> t0 }
-  in let
     t2 = case fst d of { Just ch -> setDelimiter ch t1; Nothing -> t1 }
-  in let
     t3 = case fst indicator of { Just s -> setTruncationIndicator s t2; Nothing -> t2 }
-  in let
     t4 = if fst styled then enforceStyling t3 else t3
-  in let
     t5 = if fst textOnly then setStyleTextOnly t4 else t4
-  in let
     header = maybeAt cs (snd textOnly) (readRow cs)
-  in let
     t6 = case fst header of { Just h -> setHeader h t5; Nothing -> t5 }
-  in let
     rowCountAt = num cs (snd header) 1
-  in let
     withRows = times (fst rowCountAt) 0 (snd rowCountAt) t6 (addRowStep cs)
-  in let
     opCount = num cs (snd withRows) 1
-  in let
     withOps = times (fst opCount) 0 (snd opCount) (fst withRows) (readColumnOp cs)
-  in let
     constraintCount = num cs (snd withOps) 1
-  in let
     constraints = times (fst constraintCount) 0 (snd constraintCount) V.empty (constraintStep cs)
   in (setConstraints (fst constraints) (fst withOps), snd constraints)
 
@@ -337,15 +297,10 @@ runCase cs i =
     (t, at) ->
       let
         drawn = str cs at
-      in let
         trimmed = maybeAt cs (snd drawn) (str cs)
-      in let
         summary = str cs (snd trimmed)
-      in let
         widths = S.join "," (V.toList (V.map (\(w : Int) -> "${w}") (columnMaxContentWidths t)))
-      in let
         counts = "${widths} ${columnCount t} ${rowCount t} ${boolText (isEmpty t)}"
-      in let
         text = render t
       in case fst trimmed of
         Just s ->
@@ -388,12 +343,10 @@ examples u =
       addRow
         (rowOf (V.fromList #["Ada", "36"]))
         (setHeader (rowOf (V.fromList #["Name", "Age"])) table)
-  in let
     wrapped =
       addRow
         (rowOf (V.fromList #["one two three four five six"]))
         (setContentArrangement ContentArrangement.Dynamic (setWidth 24 (loadStyle utf8Full table)))
-  in let
     _ =
       assertEq
         (lines simple)
