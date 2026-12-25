@@ -42,12 +42,11 @@ cutAt gs allowed n k used =
 @pub(pkg)
 splitLongWord : Int -> String -> (String, String)
 splitLongWord allowed word =
-  let
-    n = stringByteLength word
-    at =
-      if plainFrom word 0
-        then (if n < allowed then n else allowed)
-        else cutAt (graphemeIndices True word) allowed n 0 0
+  let n = stringByteLength word
+      at =
+        if plainFrom word 0
+          then (if n < allowed then n else allowed)
+          else cutAt (graphemeIndices True word) allowed n 0 0
   in (stringSlice word 0 at, stringSlice word at n)
 
 -- Lines with fewer free columns than this are finished.
@@ -66,45 +65,41 @@ splitGo contentWidth d delimiterWidth stack lines current len =
   case stack of
     Nil -> if current == "" then lines else V.pushBack lines current
     next :: rest ->
-      let
-        nextLen = width next
-        fresh = current == ""
-        added = if fresh then nextLen + len else nextLen + len + 1
-        remaining = if fresh then contentWidth - len else sat (contentWidth - len) 1
+      let nextLen = width next
+          fresh = current == ""
+          added = if fresh then nextLen + len else nextLen + len + 1
+          remaining = if fresh then contentWidth - len else sat (contentWidth - len) 1
       in if added <= contentWidth
-        then let
-          joined = if fresh then next else current ++ d ++ next
-          joinedLen = if fresh then len + nextLen else len + delimiterWidth + nextLen
-        in case full contentWidth lines joined joinedLen of
-          (l2, c2, n2) -> splitGo contentWidth d delimiterWidth rest l2 c2 n2
+        then let joined = if fresh then next else current ++ d ++ next
+                 joinedLen = if fresh then len + nextLen else len + delimiterWidth + nextLen
+             in case full contentWidth lines joined joinedLen of
+               (l2, c2, n2) -> splitGo contentWidth d delimiterWidth rest l2 c2 n2
         else if not fresh and remaining <= minFreeChars
           then splitGo contentWidth d delimiterWidth stack (V.pushBack lines current) "" 0
           else if nextLen > contentWidth
-            then let
-              start = if fresh then current else current ++ d
-            in case splitLongWord remaining next of
-              (head, tail) ->
-                if fresh and head == ""
-                  then let
-                    cs = stringToChars tail
-                    first = charsToString (arraySlice cs 0 1)
-                    others = charsToString (arraySlice cs 1 (arrayLen cs))
-                  in splitGo
-                    contentWidth
-                    d
-                    delimiterWidth
-                    (others :: rest)
-                    (V.pushBack lines (start ++ first))
-                    ""
-                    0
-                  else splitGo
-                    contentWidth
-                    d
-                    delimiterWidth
-                    (tail :: rest)
-                    (V.pushBack lines (start ++ head))
-                    ""
-                    0
+            then let start = if fresh then current else current ++ d
+                 in case splitLongWord remaining next of
+                   (head, tail) ->
+                     if fresh and head == ""
+                       then let cs = stringToChars tail
+                                first = charsToString (arraySlice cs 0 1)
+                                others = charsToString (arraySlice cs 1 (arrayLen cs))
+                            in splitGo
+                              contentWidth
+                              d
+                              delimiterWidth
+                              (others :: rest)
+                              (V.pushBack lines (start ++ first))
+                              ""
+                              0
+                       else splitGo
+                         contentWidth
+                         d
+                         delimiterWidth
+                         (tail :: rest)
+                         (V.pushBack lines (start ++ head))
+                         ""
+                         0
             else case full contentWidth (V.pushBack lines current) next nextLen of
               (l2, c2, n2) -> splitGo contentWidth d delimiterWidth rest l2 c2 n2
 
@@ -113,6 +108,5 @@ splitGo contentWidth d delimiterWidth stack lines current len =
 @pub(pkg)
 splitLine : String -> Int -> Char -> Vector String
 splitLine line contentWidth delimiter =
-  let
-    d = charsToString #[delimiter; ]
+  let d = charsToString #[delimiter; ]
   in splitGo contentWidth d (width d) (S.split d line) V.empty "" 0

@@ -44,9 +44,8 @@ table =
 -- `t` with a column for each cell of `r` it does not have yet.
 autogenerateColumns : Row -> Table -> Table
 autogenerateColumns r t =
-  let
-    have = V.len (Table.columns t)
-    need = V.len (Row.cells r)
+  let have = V.len (Table.columns t)
+      need = V.len (Row.cells r)
   in if need > have
     then { t | columns = V.append (Table.columns t) (V.map column (V.range have need)) }
     else t
@@ -58,8 +57,7 @@ setHeader r t = { autogenerateColumns r t | header = Just r }
 @pub
 addRow : Row -> Table -> Table
 addRow r t =
-  let
-    t2 = autogenerateColumns r t
+  let t2 = autogenerateColumns r t
   in { t2 | rows = V.pushBack (Table.rows t2) (setRowIndex (V.len (Table.rows t2)) r) }
 
 @pub
@@ -125,12 +123,11 @@ shouldStyle t = Table.styled t
 @pub
 setConstraints : Vector ColumnConstraint -> Table -> Table
 setConstraints constraints t =
-  let
-    set =
-      \(k : Int) (c : Column) ->
-        case V.get constraints k of
-          Just constraint -> setConstraint constraint c
-          Nothing -> c
+  let set =
+        \(k : Int) (c : Column) ->
+          case V.get constraints k of
+            Just constraint -> setConstraint constraint c
+            Nothing -> c
   in {
     t | columns =
       V.map
@@ -189,23 +186,20 @@ columnCells k t = V.map (\(r : Row) -> V.get (Row.cells r) k) (Table.rows t)
 @pub
 columnCellsWithHeader : Int -> Table -> Vector (Maybe Cell)
 columnCellsWithHeader k t =
-  let
-    head =
-      case Table.header t of
-        Just h -> V.get (Row.cells h) k
-        Nothing -> Nothing
+  let head =
+        case Table.header t of
+          Just h -> V.get (Row.cells h) k
+          Nothing -> Nothing
   in V.pushFront (columnCells k t) head
 
 -- `widths`, widened to the content of `r`.
 widen : Vector Int -> Row -> Vector Int
 widen widths r =
-  let
-    ws = maxContentWidths r
+  let ws = maxContentWidths r
   in V.foldl
     (\acc k ->
-      let
-        w = V.getOr 0 ws k
-        w1 = if w < 1 then 1 else w
+      let w = V.getOr 0 ws k
+          w1 = if w < 1 then 1 else w
       in if V.getOr 0 acc k < w1 then V.set acc k w1 else acc)
     widths
     (V.range 0 (cellCount r))
@@ -214,12 +208,11 @@ widen widths r =
 @pub
 columnMaxContentWidths : Table -> Vector Int
 columnMaxContentWidths t =
-  let
-    start = V.replicate (V.len (Table.columns t)) 0
-    withHeader =
-      case Table.header t of
-        Just h -> widen start h
-        Nothing -> start
+  let start = V.replicate (V.len (Table.columns t)) 0
+      withHeader =
+        case Table.header t of
+          Just h -> widen start h
+          Nothing -> start
   in V.foldl widen withHeader (Table.rows t)
 
 -- Accessors for the rest of the package.
