@@ -93,10 +93,9 @@ readColor cs i =
     (0, next) -> (Nothing, next)
     (1, next) -> let k = num cs next 1 in (Just (V.getOr Color.Reset namedColors (fst k)), snd k)
     (2, next) ->
-      let
-        r = num cs next 2
-        g = num cs (snd r) 2
-        b = num cs (snd g) 2
+      let r = num cs next 2
+          g = num cs (snd r) 2
+          b = num cs (snd g) 2
       in (Just (Color.Rgb (fst r) (fst g) (fst b)), snd b)
     (_, next) -> let v = num cs next 2 in (Just (Color.AnsiValue (fst v)), snd v)
 
@@ -111,21 +110,20 @@ readAttrs cs count k at c
 
 readCell : String -> Int -> (Cell, Int)
 readCell cs i =
-  let
-    content = str cs i
-    d = maybeAt cs (snd content) (charAt cs)
-    alignment = num cs (snd d) 1
-    fg = readColor cs (snd alignment)
-    bg = readColor cs (snd fg)
-    count = num cs (snd bg) 1
-    c0 = cell (fst content)
-    c1 = case fst d of { Just ch -> setCellDelimiter ch c0; Nothing -> c0 }
-    c2 =
-      if fst alignment > 0
-        then setAlignment (V.getOr CellAlignment.Left alignments (fst alignment - 1)) c1
-        else c1
-    c3 = case fst fg of { Just color -> setFg color c2; Nothing -> c2 }
-    c4 = case fst bg of { Just color -> setBg color c3; Nothing -> c3 }
+  let content = str cs i
+      d = maybeAt cs (snd content) (charAt cs)
+      alignment = num cs (snd d) 1
+      fg = readColor cs (snd alignment)
+      bg = readColor cs (snd fg)
+      count = num cs (snd bg) 1
+      c0 = cell (fst content)
+      c1 = case fst d of { Just ch -> setCellDelimiter ch c0; Nothing -> c0 }
+      c2 =
+        if fst alignment > 0
+          then setAlignment (V.getOr CellAlignment.Left alignments (fst alignment - 1)) c1
+          else c1
+      c3 = case fst fg of { Just color -> setFg color c2; Nothing -> c2 }
+      c4 = case fst bg of { Just color -> setBg color c3; Nothing -> c3 }
   in readAttrs cs (fst count) 0 (snd count) c4
 
 @terminating
@@ -137,13 +135,11 @@ readCells cs count k at acc
 
 readRow : String -> Int -> (Row, Int)
 readRow cs i =
-  let
-    height = maybeAt cs i (\(at : Int) -> num cs at 1)
-    count = num cs (snd height) 1
+  let height = maybeAt cs i (\(at : Int) -> num cs at 1)
+      count = num cs (snd height) 1
   in case readCells cs (fst count) 0 (snd count) V.empty of
     (cells, next) ->
-      let
-        r = row cells
+      let r = row cells
       in case fst height of
         Just h -> (setMaxHeight h r, next)
         Nothing -> (r, next)
@@ -163,9 +159,8 @@ readConstraint cs i =
     (3, next) -> (case readWidth cs next of (w, after) -> (ColumnConstraint.LowerBoundary w, after))
     (4, next) -> (case readWidth cs next of (w, after) -> (ColumnConstraint.UpperBoundary w, after))
     (_, next) ->
-      let
-        lower = readWidth cs next
-        upper = readWidth cs (snd lower)
+      let lower = readWidth cs next
+          upper = readWidth cs (snd lower)
       in (ColumnConstraint.Boundaries (fst lower) (fst upper), snd upper)
 
 -- A line of a style with one of its characters changed.
@@ -195,34 +190,30 @@ readOverrides : String -> Int -> Int -> Int -> TableStyle -> (TableStyle, Int)
 readOverrides cs count k at s
   | k >= count = (s, at)
   | otherwise =
-    let
-      part = num cs at 1
-      slot = num cs (snd part) 1
-      value = maybeAt cs (snd slot) (charAt cs)
+    let part = num cs at 1
+        slot = num cs (snd part) 1
+        value = maybeAt cs (snd slot) (charAt cs)
     in readOverrides cs count (k + 1) (snd value) (override s (fst part) (fst slot) (fst value))
 
 readStyle : String -> Int -> (TableStyle, Int)
 readStyle cs i =
-  let
-    preset = num cs i 1
-    rounded = flag cs (snd preset)
-    solid = flag cs (snd rounded)
-    count = num cs (snd solid) 1
-    base = V.getOr nothing presetStyles (fst preset)
-    s1 = if fst rounded then withRoundedCorners base else base
-    s2 = if fst solid then withSolidInnerBorders s1 else s1
+  let preset = num cs i 1
+      rounded = flag cs (snd preset)
+      solid = flag cs (snd rounded)
+      count = num cs (snd solid) 1
+      base = V.getOr nothing presetStyles (fst preset)
+      s1 = if fst rounded then withRoundedCorners base else base
+      s2 = if fst solid then withSolidInnerBorders s1 else s1
   in readOverrides cs (fst count) 0 (snd count) s2
 
 readColumnOp : String -> Int -> Table -> (Table, Int)
 readColumnOp cs i t =
-  let
-    index = num cs i 1
-    k = fst index
+  let index = num cs i 1
+      k = fst index
   in case num cs (snd index) 1 of
     (0, next) ->
-      let
-        l = num cs next 1
-        r = num cs (snd l) 1
+      let l = num cs next 1
+          r = num cs (snd l) 1
       in (updateColumn k (setPadding (fst l, fst r)) t, snd r)
     (1, next) ->
       (case charAt cs next of (d, after) -> (updateColumn k (setColumnDelimiter d) t, after))
@@ -257,31 +248,30 @@ constraintStep cs at acc = case readConstraint cs at of (c, next) -> (V.pushBack
 
 readTable : String -> Int -> (Table, Int)
 readTable cs i =
-  let
-    style = readStyle cs i
-    arrangement = num cs (snd style) 1
-    width = maybeAt cs (snd arrangement) (\(at : Int) -> num cs at 2)
-    d = maybeAt cs (snd width) (charAt cs)
-    indicator = maybeAt cs (snd d) (str cs)
-    styled = flag cs (snd indicator)
-    textOnly = flag cs (snd styled)
-    t0 =
-      setContentArrangement
-        (V.getOr ContentArrangement.Disabled arrangements (fst arrangement))
-        (loadStyle (fst style) table)
-    t1 = case fst width of { Just w -> setWidth w t0; Nothing -> t0 }
-    t2 = case fst d of { Just ch -> setDelimiter ch t1; Nothing -> t1 }
-    t3 = case fst indicator of { Just s -> setTruncationIndicator s t2; Nothing -> t2 }
-    t4 = if fst styled then enforceStyling t3 else t3
-    t5 = if fst textOnly then setStyleTextOnly t4 else t4
-    header = maybeAt cs (snd textOnly) (readRow cs)
-    t6 = case fst header of { Just h -> setHeader h t5; Nothing -> t5 }
-    rowCountAt = num cs (snd header) 1
-    withRows = times (fst rowCountAt) 0 (snd rowCountAt) t6 (addRowStep cs)
-    opCount = num cs (snd withRows) 1
-    withOps = times (fst opCount) 0 (snd opCount) (fst withRows) (readColumnOp cs)
-    constraintCount = num cs (snd withOps) 1
-    constraints = times (fst constraintCount) 0 (snd constraintCount) V.empty (constraintStep cs)
+  let style = readStyle cs i
+      arrangement = num cs (snd style) 1
+      width = maybeAt cs (snd arrangement) (\(at : Int) -> num cs at 2)
+      d = maybeAt cs (snd width) (charAt cs)
+      indicator = maybeAt cs (snd d) (str cs)
+      styled = flag cs (snd indicator)
+      textOnly = flag cs (snd styled)
+      t0 =
+        setContentArrangement
+          (V.getOr ContentArrangement.Disabled arrangements (fst arrangement))
+          (loadStyle (fst style) table)
+      t1 = case fst width of { Just w -> setWidth w t0; Nothing -> t0 }
+      t2 = case fst d of { Just ch -> setDelimiter ch t1; Nothing -> t1 }
+      t3 = case fst indicator of { Just s -> setTruncationIndicator s t2; Nothing -> t2 }
+      t4 = if fst styled then enforceStyling t3 else t3
+      t5 = if fst textOnly then setStyleTextOnly t4 else t4
+      header = maybeAt cs (snd textOnly) (readRow cs)
+      t6 = case fst header of { Just h -> setHeader h t5; Nothing -> t5 }
+      rowCountAt = num cs (snd header) 1
+      withRows = times (fst rowCountAt) 0 (snd rowCountAt) t6 (addRowStep cs)
+      opCount = num cs (snd withRows) 1
+      withOps = times (fst opCount) 0 (snd opCount) (fst withRows) (readColumnOp cs)
+      constraintCount = num cs (snd withOps) 1
+      constraints = times (fst constraintCount) 0 (snd constraintCount) V.empty (constraintStep cs)
   in (setConstraints (fst constraints) (fst withOps), snd constraints)
 
 -- --- checking -----------------------------------------------------------------------------
@@ -295,14 +285,13 @@ runCase : String -> Int -> (Vector String, Vector String, Int)
 runCase cs i =
   case readTable cs i of
     (t, at) ->
-      let
-        drawn = str cs at
-        trimmed = maybeAt cs (snd drawn) (str cs)
-        summary = str cs (snd trimmed)
-        widths =
-          t |> columnMaxContentWidths |> V.map (\(w : Int) -> "${w}") |> V.toList |> S.join ","
-        counts = "${widths} ${columnCount t} ${rowCount t} ${boolText (isEmpty t)}"
-        text = render t
+      let drawn = str cs at
+          trimmed = maybeAt cs (snd drawn) (str cs)
+          summary = str cs (snd trimmed)
+          widths =
+            t |> columnMaxContentWidths |> V.map (\(w : Int) -> "${w}") |> V.toList |> S.join ","
+          counts = "${widths} ${columnCount t} ${rowCount t} ${boolText (isEmpty t)}"
+          text = render t
       in case fst trimmed of
         Just s ->
           (V.fromList #[fst drawn, s, fst summary], V.fromList #[
@@ -330,8 +319,7 @@ check cs i n bad
 @test
 resultsMatchTheCrate : () -> () ! Test
 resultsMatchTheCrate u =
-  let
-    cs = cases
+  let cs = cases
   in case check cs 0 0 V.empty of
     (n, bad) ->
       assertEq (n, V.take bad 2) (1000, V.empty) "tables the port and comfy-table draw differently"
@@ -339,26 +327,25 @@ resultsMatchTheCrate u =
 @test
 examples : () -> () ! Test
 examples u =
-  let
-    simple =
-      addRow
-        (rowOf (V.fromList #["Ada", "36"]))
-        (setHeader (rowOf (V.fromList #["Name", "Age"])) table)
-    wrapped =
-      addRow
-        (rowOf (V.fromList #["one two three four five six"]))
-        (setContentArrangement ContentArrangement.Dynamic (setWidth 24 (loadStyle utf8Full table)))
-    _ =
-      assertEq
-        (lines simple)
-        (V.fromList #[
-          "+------+-----+",
-          "| Name | Age |",
-          "+============+",
-          "| Ada  | 36  |",
-          "+------+-----+"
-        ])
-        "ascii"
+  let simple =
+        addRow
+          (rowOf (V.fromList #["Ada", "36"]))
+          (setHeader (rowOf (V.fromList #["Name", "Age"])) table)
+      wrapped =
+        addRow
+          (rowOf (V.fromList #["one two three four five six"]))
+          (setContentArrangement ContentArrangement.Dynamic (setWidth 24 (loadStyle utf8Full table)))
+      _ =
+        assertEq
+          (lines simple)
+          (V.fromList #[
+            "+------+-----+",
+            "| Name | Age |",
+            "+============+",
+            "| Ada  | 36  |",
+            "+------+-----+"
+          ])
+          "ascii"
   in assertEq
     (lines wrapped)
     (V.fromList #[

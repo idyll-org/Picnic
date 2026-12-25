@@ -47,27 +47,25 @@ styleLine : String -> Cell -> String
 styleLine line c
   | not (isSet (Cell.fg c)) and not (isSet (Cell.bg c)) and V.isEmpty (Cell.attributes c) = line
   | otherwise =
-    let
-      bg =
-        case Cell.bg c of
-          Just color -> setBackground color
-          Nothing -> ""
-      fg =
-        case Cell.fg c of
-          Just color -> setForeground color
-          Nothing -> ""
-      attrs =
-        allAttributes
-          |> V.filter (\(a : Attribute) ->
-            V.any (\(b : Attribute) -> attributeEq b a) (Cell.attributes c))
-          |> V.map (\(a : Attribute) -> "\x1B[${attributeSgr a}m")
-          |> joinV ""
-      after =
-        if c |> Cell.attributes |> V.isEmpty |> not
-          then "\x1B[0m"
-          else let
-            resetBg = if isSet (Cell.bg c) then setBackground Color.Reset else ""
-          in resetBg ++ (if isSet (Cell.fg c) then setForeground Color.Reset else "")
+    let bg =
+          case Cell.bg c of
+            Just color -> setBackground color
+            Nothing -> ""
+        fg =
+          case Cell.fg c of
+            Just color -> setForeground color
+            Nothing -> ""
+        attrs =
+          allAttributes
+            |> V.filter (\(a : Attribute) ->
+              V.any (\(b : Attribute) -> attributeEq b a) (Cell.attributes c))
+            |> V.map (\(a : Attribute) -> "\x1B[${attributeSgr a}m")
+            |> joinV ""
+        after =
+          if c |> Cell.attributes |> V.isEmpty |> not
+            then "\x1B[0m"
+            else let resetBg = if isSet (Cell.bg c) then setBackground Color.Reset else ""
+                 in resetBg ++ (if isSet (Cell.fg c) then setForeground Color.Reset else "")
     in bg ++ fg ++ attrs ++ line ++ after
 
 -- --- content ------------------------------------------------------------------------------
@@ -87,23 +85,22 @@ delimiterOf c info t =
 -- `line` padded and aligned within its column, and styled.
 alignLine : Table -> DisplayInfo -> Cell -> String -> String
 alignLine t info c line =
-  let
-    remaining = sat (infoContentWidth info) (width line)
-    styled = if shouldStyle t and Table.textOnly t then styleLine line c else line
-    alignment =
-      case Cell.alignment c of
-        Just a -> a
-        Nothing ->
-          case infoAlignmentOf info of
-            Just a -> a
-            Nothing -> CellAlignment.Left
-    pads =
-      case alignment of
-        CellAlignment.Left -> (0, remaining)
-        CellAlignment.Right -> (remaining, 0)
-        CellAlignment.Center -> ((remaining + 1) / 2, remaining / 2)
-    padding = infoPaddingOf info
-    padded = spaces (fst padding + fst pads) ++ styled ++ spaces (snd pads + snd padding)
+  let remaining = sat (infoContentWidth info) (width line)
+      styled = if shouldStyle t and Table.textOnly t then styleLine line c else line
+      alignment =
+        case Cell.alignment c of
+          Just a -> a
+          Nothing ->
+            case infoAlignmentOf info of
+              Just a -> a
+              Nothing -> CellAlignment.Left
+      pads =
+        case alignment of
+          CellAlignment.Left -> (0, remaining)
+          CellAlignment.Right -> (remaining, 0)
+          CellAlignment.Center -> ((remaining + 1) / 2, remaining / 2)
+      padding = infoPaddingOf info
+      padded = spaces (fst padding + fst pads) ++ styled ++ spaces (snd pads + snd padding)
   in if shouldStyle t and not (Table.textOnly t) then styleLine padded c else padded
 
 @terminating
@@ -112,8 +109,7 @@ truncateGo line maxWidth gs k used =
   case V.get gs k of
     Nothing -> line
     Just (i, g) ->
-      let
-        w = width g
+      let w = width g
       in if used + w > maxWidth
         then stringSlice line 0 i
         else truncateGo line maxWidth gs (k + 1) (used + w)
@@ -121,29 +117,26 @@ truncateGo line maxWidth gs k used =
 -- `line` cut to fit `maxWidth` columns with `indicator` after it.
 truncateLine : String -> Int -> String -> String
 truncateLine line maxWidth indicator =
-  let
-    shown = if width indicator > maxWidth then "" else indicator
+  let shown = if width indicator > maxWidth then "" else indicator
   in truncateGo line maxWidth (graphemeIndices True line) 0 (width shown) ++ shown
 
 -- A cell's lines, split, cut to the row's height and aligned.
 cellLines : Table -> Row -> DisplayInfo -> Cell -> Vector String
 cellLines t r info c =
-  let
-    d = delimiterOf c info t
-    cw = infoContentWidth info
-    split =
-      V.concatMap
-        (\(line : String) -> if width line > cw then splitLine line cw d else V.singleton line)
-        (Cell.content c)
-    capped =
-      case Row.maxHeight r of
-        Just h ->
-          if V.len split > h
-            then let
-              kept = V.take split h
-            in V.set kept (h - 1) (truncateLine (V.getOr "" kept (h - 1)) cw (Table.truncationIndicator t))
-            else split
-        Nothing -> split
+  let d = delimiterOf c info t
+      cw = infoContentWidth info
+      split =
+        V.concatMap
+          (\(line : String) -> if width line > cw then splitLine line cw d else V.singleton line)
+          (Cell.content c)
+      capped =
+        case Row.maxHeight r of
+          Just h ->
+            if V.len split > h
+              then let kept = V.take split h
+                   in V.set kept (h - 1) (truncateLine (V.getOr "" kept (h - 1)) cw (Table.truncationIndicator t))
+              else split
+          Nothing -> split
   in V.map (alignLine t info c) capped
 
 maxLen : Int -> (Vector String, DisplayInfo) -> Int
@@ -155,18 +148,17 @@ maxLen m col
 @pub(pkg)
 formatRow : Row -> Vector DisplayInfo -> Table -> Vector (Vector String)
 formatRow r infos t =
-  let
-    step =
-      \(acc : (Vector (Vector String, DisplayInfo), Int)) (info : DisplayInfo) ->
-        case acc of
-          (cells, k) ->
-            if infoHidden info
-              then (cells, k + 1)
-              else case V.get (Row.cells r) k of
-                Just c -> (V.pushBack cells (cellLines t r info c, info), k + 1)
-                Nothing -> (V.pushBack cells (V.singleton (spaces (infoWidth info)), info), k + 1)
-    columns = fst (V.foldl step (V.empty, 0) infos)
-    height = V.foldl maxLen 0 columns
+  let step =
+        \(acc : (Vector (Vector String, DisplayInfo), Int)) (info : DisplayInfo) ->
+          case acc of
+            (cells, k) ->
+              if infoHidden info
+                then (cells, k + 1)
+                else case V.get (Row.cells r) k of
+                  Just c -> (V.pushBack cells (cellLines t r info c, info), k + 1)
+                  Nothing -> (V.pushBack cells (V.singleton (spaces (infoWidth info)), info), k + 1)
+      columns = fst (V.foldl step (V.empty, 0) infos)
+      height = V.foldl maxLen 0 columns
   in V.map
     (\(line : Int) ->
       V.map
@@ -178,8 +170,7 @@ formatRow r infos t =
 @pub(pkg)
 formatContent : Table -> Vector DisplayInfo -> Vector (Vector (Vector String))
 formatContent t infos =
-  let
-    rows = V.map (\(r : Row) -> formatRow r infos t) (Table.rows t)
+  let rows = V.map (\(r : Row) -> formatRow r infos t) (Table.rows t)
   in case Table.header t of
     Just h -> V.pushFront rows (formatRow h infos t)
     Nothing -> rows
@@ -193,30 +184,29 @@ visibleWidths infos = V.map infoWidth (V.filter (\(i : DisplayInfo) -> not (info
 -- visible column with junctions between, if `junctions`.
 horizontal : Table -> Vector DisplayInfo -> LineStyle -> Bool -> String
 horizontal t infos l junctions =
-  let
-    fill = l |> LineStyle.fill |> orSpace |> charText
-    junction = if junctions then l |> LineStyle.junction |> orSpace |> charText else ""
-    middle = infos |> visibleWidths |> V.map (\(n : Int) -> S.repeat fill n) |> joinV junction
-    left = if hasLeftBorder (Table.style t) then l |> LineStyle.left |> orSpace |> charText else ""
-    right =
-      if hasRightBorder (Table.style t) then l |> LineStyle.right |> orSpace |> charText else ""
+  let fill = l |> LineStyle.fill |> orSpace |> charText
+      junction = if junctions then l |> LineStyle.junction |> orSpace |> charText else ""
+      middle = infos |> visibleWidths |> V.map (\(n : Int) -> S.repeat fill n) |> joinV junction
+      left =
+        if hasLeftBorder (Table.style t) then l |> LineStyle.left |> orSpace |> charText else ""
+      right =
+        if hasRightBorder (Table.style t) then l |> LineStyle.right |> orSpace |> charText else ""
   in left ++ middle ++ right
 
 contentLine : Table -> ContentLineStyle -> Vector String -> String
 contentLine t style parts =
-  let
-    left =
-      if hasLeftBorder (Table.style t)
-        then style |> ContentLineStyle.left |> orSpace |> charText
-        else ""
-    divider =
-      if hasVerticalLines (Table.style t)
-        then style |> ContentLineStyle.junction |> orSpace |> charText
-        else ""
-    right =
-      if hasRightBorder (Table.style t)
-        then style |> ContentLineStyle.right |> orSpace |> charText
-        else ""
+  let left =
+        if hasLeftBorder (Table.style t)
+          then style |> ContentLineStyle.left |> orSpace |> charText
+          else ""
+      divider =
+        if hasVerticalLines (Table.style t)
+          then style |> ContentLineStyle.junction |> orSpace |> charText
+          else ""
+      right =
+        if hasRightBorder (Table.style t)
+          then style |> ContentLineStyle.right |> orSpace |> charText
+          else ""
   in left ++ joinV divider parts ++ right
 
 hasHeaderRow : Table -> Bool
@@ -228,28 +218,26 @@ hasHeaderRow t =
 @pub(pkg)
 drawBorders : Table -> Vector (Vector (Vector String)) -> Vector DisplayInfo -> Vector String
 drawBorders t rows infos =
-  let
-    hasHeader = hasHeaderRow t
-    s = Table.style t
-    rowCount = V.len rows
-    drawRow =
-      \(out : Vector String) (k : Int) ->
-        let
-          isHeader = k == 0 and hasHeader
-          style = if isHeader then TableStyle.headerLines s else TableStyle.contentLines s
-          lines = V.append out (V.map (contentLine t style) (V.getOr V.empty rows k))
-        in if isHeader
-          then if hasHeaderSeparator s
-            then V.pushBack lines (horizontal t infos (TableStyle.headerSeparator s) (hasVerticalLines s))
-            else lines
-          else if k + 1 < rowCount and hasRowSeparator s
-            then V.pushBack lines (horizontal t infos (TableStyle.rowSeparator s) (hasVerticalLines s))
-            else lines
-    top =
-      if hasTopBorder s
-        then V.singleton (horizontal t infos (TableStyle.topBorder s) True)
-        else V.empty
-    body = V.foldl drawRow top (V.range 0 rowCount)
+  let hasHeader = hasHeaderRow t
+      s = Table.style t
+      rowCount = V.len rows
+      drawRow =
+        \(out : Vector String) (k : Int) ->
+          let isHeader = k == 0 and hasHeader
+              style = if isHeader then TableStyle.headerLines s else TableStyle.contentLines s
+              lines = V.append out (V.map (contentLine t style) (V.getOr V.empty rows k))
+          in if isHeader
+            then if hasHeaderSeparator s
+              then V.pushBack lines (horizontal t infos (TableStyle.headerSeparator s) (hasVerticalLines s))
+              else lines
+            else if k + 1 < rowCount and hasRowSeparator s
+              then V.pushBack lines (horizontal t infos (TableStyle.rowSeparator s) (hasVerticalLines s))
+              else lines
+      top =
+        if hasTopBorder s
+          then V.singleton (horizontal t infos (TableStyle.topBorder s) True)
+          else V.empty
+      body = V.foldl drawRow top (V.range 0 rowCount)
   in if hasBottomBorder s
     then V.pushBack body (horizontal t infos (TableStyle.bottomBorder s) True)
     else body
