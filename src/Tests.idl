@@ -288,7 +288,8 @@ runCase cs i =
       let drawn = str cs at
           trimmed = maybeAt cs (snd drawn) (str cs)
           summary = str cs (snd trimmed)
-          widths = S.join "," (V.toList (V.map (\(w : Int) -> "${w}") (columnMaxContentWidths t)))
+          widths =
+            t |> columnMaxContentWidths |> V.map (\(w : Int) -> "${w}") |> V.toList |> S.join ","
           counts = "${widths} ${columnCount t} ${rowCount t} ${boolText (isEmpty t)}"
           text = render t
       in case fst trimmed of

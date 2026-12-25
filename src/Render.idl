@@ -18,7 +18,7 @@ lines t = let infos = arrangeContent t in drawBorders t (formatContent t infos) 
 -- The table as text, its lines joined by newlines.
 @pub
 render : Table -> String
-render t = S.join "\n" (V.toList (lines t))
+render t = t |> lines |> V.toList |> S.join "\n"
 
 -- Rust's `char::is_whitespace`.
 isWhitespace : Char -> Bool
@@ -58,4 +58,4 @@ trimEnd s =
 -- `render`, without the spaces at the end of each line.
 @pub
 trimFmt : Table -> String
-trimFmt t = S.join "\n" (V.toList (V.map trimEnd (lines t)))
+trimFmt t = t |> lines |> V.map trimEnd |> V.toList |> S.join "\n"

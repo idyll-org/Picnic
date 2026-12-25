@@ -162,7 +162,7 @@ discoverColumns t = V.foldl (\acc r -> autogenerateColumns r acc) t (Table.rows 
 
 @pub
 columnCount : Table -> Int
-columnCount t = V.len (Table.columns (discoverColumns t))
+columnCount t = t |> discoverColumns |> Table.columns |> V.len
 
 @pub
 getRow : Int -> Table -> Maybe Row
