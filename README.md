@@ -33,15 +33,17 @@ use Picnic.*
 
 main : () -> () ! Eff
 main u =
-  let
-    t0 = loadStyle (withRoundedCorners utf8Full) table
-    t1 = setWidth 40 (setContentArrangement Dynamic t0)
-    t2 = setHeader (rowOf (V.fromList #["Name", "Role", "Notes"])) t1
-    t3 = addRow (rowOf (V.fromList #["Ada", "Engineer", "Wrote the first published program"])) t2
-    grace =
-      row (V.fromList #[cell "Grace", cell "Admiral", setAlignment CellAlignment.Right (cell "Found a moth")])
-    t4 = updateColumn 1 (setConstraint (UpperBoundary (Fixed 10))) (addRow grace t3)
-  in putStrLn (render t4)
+  let moth = setAlignment CellAlignment.Right (cell "Found a moth")
+  in table
+    |> loadStyle (withRoundedCorners utf8Full)
+    |> setContentArrangement Dynamic
+    |> setWidth 40
+    |> setHeader (rowOf (V.fromList #["Name", "Role", "Notes"]))
+    |> addRow (rowOf (V.fromList #["Ada", "Engineer", "Wrote the first published program"]))
+    |> addRow (row (V.fromList #[cell "Grace", cell "Admiral", moth]))
+    |> updateColumn 1 (setConstraint (UpperBoundary (Fixed 10)))
+    |> render
+    |> putStrLn
 ```
 
 ```text
@@ -56,9 +58,7 @@ main u =
 ```
 
 The crate changes a table in place. Here every function returns a new table,
-taking the table last. (Idyll's `|>` takes only functions that use their
-argument exactly once, which a record update does not promise, so the steps
-are written as nested calls or a run of `let`s.)
+taking the old one last, so that the steps can be piped.
 
 Lists of rows, cells, texts and constraints are `Vector`s
 (`Std.Collections.Vector`).
@@ -128,8 +128,7 @@ A `TableStyle` is a record of six lines: `topBorder`, `headerLines`,
 lines with `lineStyle`, `noLine`, `contentLineStyle` and `noContentLine`, and
 change one part of a line with `setLineLeft`, `setLineFill`,
 `setLineJunction` and `setLineRight`, or `setContentLeft`,
-`setContentJunction` and `setContentRight` (the two kinds of line share field
-names, so these stand in for record updates). Change a `TableStyle` with
+`setContentJunction` and `setContentRight`. Change a `TableStyle` with
 record updates, `{ s | rowSeparator = noLine }`. Then pass the result to
 `loadStyle`, or change the current style with `modifyStyle`.
 
