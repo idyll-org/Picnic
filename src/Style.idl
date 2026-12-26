@@ -365,7 +365,7 @@ tableStyle =
 withRoundedCorners : TableStyle -> TableStyle
 withRoundedCorners s =
   {
-    s | topBorder = setLineRight (Just '╮') (setLineLeft (Just '╭') (TableStyle.topBorder s)),
+    s | topBorder = s |> TableStyle.topBorder |> setLineLeft (Just '╭') |> setLineRight (Just '╮'),
       bottomBorder = setLineRight (Just '╯') (setLineLeft (Just '╰') (TableStyle.bottomBorder s))
     }
 
