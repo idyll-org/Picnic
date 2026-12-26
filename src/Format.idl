@@ -27,7 +27,7 @@ spaces : Int -> String
 spaces n = S.repeat " " n
 
 charText : Char -> String
-charText c = charsToString #[c; ]
+charText c = charsToString #[c;]
 
 orSpace : Maybe Char -> Char
 orSpace (Just c) = c
