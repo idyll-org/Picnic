@@ -108,5 +108,5 @@ splitGo contentWidth d delimiterWidth stack lines current len =
 @pub(pkg)
 splitLine : String -> Int -> Char -> Vector String
 splitLine line contentWidth delimiter =
-  let d = charsToString #[delimiter; ]
+  let d = charsToString #[delimiter;]
   in splitGo contentWidth d (width d) (S.split d line) V.empty "" 0

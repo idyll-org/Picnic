@@ -11,21 +11,12 @@
 --     -- | Ada  | 36  |
 --     -- +------+-----+
 
-@pub
-use Picnic.Style.*
-@pub
-use Picnic.Style.Width.*
-@pub
-use Picnic.Style.ColumnConstraint.*
-@pub
-use Picnic.Style.ContentArrangement.*
-@pub
-use Picnic.Style.Color.*
-@pub
-use Picnic.Cells.*
-@pub
-use Picnic.Tables.*
-@pub
-use Picnic.Split (measureTextWidth)
-@pub
-use Picnic.Render.*
+@pub use Picnic.Style.*
+@pub use Picnic.Style.Width.*
+@pub use Picnic.Style.ColumnConstraint.*
+@pub use Picnic.Style.ContentArrangement.*
+@pub use Picnic.Style.Color.*
+@pub use Picnic.Cells.*
+@pub use Picnic.Tables.*
+@pub use Picnic.Split (measureTextWidth)
+@pub use Picnic.Render.*
