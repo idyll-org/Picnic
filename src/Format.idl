@@ -27,7 +27,7 @@ spaces : Int -> String
 spaces n = S.repeat " " n
 
 charText : Char -> String
-charText c = charsToString #[c;]
+charText c = S.fromCharArray #[c;]
 
 orSpace : Maybe Char -> Char
 orSpace (Just c) = c
@@ -111,7 +111,7 @@ truncateGo line maxWidth gs k used =
     Just (i, g) ->
       let w = width g
       in if used + w > maxWidth
-        then stringSlice line 0 i
+        then S.slice line 0 i
         else truncateGo line maxWidth gs (k + 1) (used + w)
 
 -- `line` cut to fit `maxWidth` columns with `indicator` after it.
