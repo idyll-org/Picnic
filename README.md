@@ -43,7 +43,7 @@ main u =
     |> addRow (row (V.fromList #[cell "Grace", cell "Admiral", moth]))
     |> updateColumn 1 (setConstraint (UpperBoundary (Fixed 10)))
     |> render
-    |> putStrLn
+    |> println
 ```
 
 ```text
