@@ -4,6 +4,7 @@
 --
 -- `cases` is bound once, in `resultsMatchTheCrate`, and passed down as `cs`.
 
+use Std.Collections.Array as Array
 use Std.Test (assertEq)
 use Std.Collections.Vector as V
 use Std.Collections.Vector (Vector)
@@ -30,13 +31,13 @@ num cs i n = (numFrom cs i n 0 0, i + n)
 
 -- A string, its length first, and where the next field starts.
 str : String -> Int -> (String, Int)
-str cs i = let len = fst (num cs i 3) in (stringSlice cs (i + 3) (i + 3 + len), i + 3 + len)
+str cs i = let len = fst (num cs i 3) in (S.slice cs (i + 3) (i + 3 + len), i + 3 + len)
 
 flag : String -> Int -> (Bool, Int)
 flag cs i = case num cs i 1 of (n, next) -> (n == 1, next)
 
 charAt : String -> Int -> (Char, Int)
-charAt cs i = case str cs i of (s, next) -> (arrayGetOr ' ' (stringToChars s) 0, next)
+charAt cs i = case str cs i of (s, next) -> (Array.getOr ' ' (S.toCharArray s) 0, next)
 
 -- Runs `f` at `i` if the flag there is set, giving `Just` its value.
 maybeAt : String -> Int -> (Int -> (a, Int)) -> (Maybe a, Int)
@@ -309,7 +310,7 @@ check
   -> Vector (Int, Vector String, Vector String)
   -> (Int, Vector (Int, Vector String, Vector String))
 check cs i n bad
-  | i >= stringByteLength cs = (n, bad)
+  | i >= S.byteLength cs = (n, bad)
   | otherwise =
     case runCase cs i of
       (want, got, next) ->

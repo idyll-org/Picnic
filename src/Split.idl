@@ -4,6 +4,7 @@
 -- Copyright Arne Beer and the comfy-table contributors, and the Idyll port's
 -- authors. Licensed under MIT: see LICENSE and COPYRIGHT.
 
+use Std.Collections.Array as Array
 use Std.Collections.Vector as V
 use Std.Collections.Vector (Vector)
 use Std.String as S
@@ -25,7 +26,7 @@ sat a b
 @terminating
 plainFrom : String -> Int -> Bool
 plainFrom s i
-  | i >= stringByteLength s = True
+  | i >= S.byteLength s = True
   | otherwise =
     let b = Std.Maybe.withDefault 0 (S.byteAt s i) in b >= 32 and b < 127 and plainFrom s (i + 1)
 
@@ -42,12 +43,12 @@ cutAt gs allowed n k used =
 @pub(pkg)
 splitLongWord : Int -> String -> (String, String)
 splitLongWord allowed word =
-  let n = stringByteLength word
+  let n = S.byteLength word
       at =
         if plainFrom word 0
           then (if n < allowed then n else allowed)
           else cutAt (graphemeIndices True word) allowed n 0 0
-  in (stringSlice word 0 at, stringSlice word at n)
+  in (S.slice word 0 at, S.slice word at n)
 
 -- Lines with fewer free columns than this are finished.
 minFreeChars : Int
@@ -81,9 +82,9 @@ splitGo contentWidth d delimiterWidth stack lines current len =
                  in case splitLongWord remaining next of
                    (head, tail) ->
                      if fresh and head == ""
-                       then let cs = stringToChars tail
-                                first = charsToString (arraySlice cs 0 1)
-                                others = charsToString (arraySlice cs 1 (arrayLen cs))
+                       then let cs = S.toCharArray tail
+                                first = S.fromCharArray (Array.slice cs 0 1)
+                                others = S.fromCharArray (Array.slice cs 1 (Array.length cs))
                             in splitGo
                               contentWidth
                               d
@@ -108,5 +109,5 @@ splitGo contentWidth d delimiterWidth stack lines current len =
 @pub(pkg)
 splitLine : String -> Int -> Char -> Vector String
 splitLine line contentWidth delimiter =
-  let d = charsToString #[delimiter;]
+  let d = S.fromCharArray #[delimiter;]
   in splitGo contentWidth d (width d) (S.split d line) V.empty "" 0
